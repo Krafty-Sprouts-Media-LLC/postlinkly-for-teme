@@ -70,6 +70,13 @@ first listed. "Unverified" means not yet reproduced on the dev site (plan Task
 - **Does until fixed:** nothing in the plugin; the real fix on our side is
   counting exactly as `applyLink()` does (postlinkly-for-teme#1).
 
+### H6. "Has no saved message for this article yet" above filled-in fields (temecms/teme#1159)
+- **Seen on balafama:** Find links' two number fields start from the site's
+  settings (`saved`, no `savedAt`), and the panel still says Postlinkly has
+  no saved message for this article.
+- **Does until fixed:** nothing; giving a `savedAt` would claim the values
+  were saved for this article, which they weren't.
+
 ## Walls
 
 ### W1. A link suggestion can't check that its place is still right (G5, #540)
