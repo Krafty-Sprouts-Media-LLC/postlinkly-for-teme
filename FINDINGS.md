@@ -55,6 +55,13 @@ first listed. "Unverified" means not yet reproduced on the dev site (plan Task
 - **Did instead:** ids are `link-` and the lower-cased target ID; the target
   ID is kept separately.
 
+### H5. "The phrase isn't in the article any more" shows when the phrase is still there (temecms/teme#1144)
+- **Seen:** on Teme 1.23.0, a suggestion whose match number is past the
+  editor's last whole-word match (our counting bug, postlinkly-for-teme#1)
+  is refused with that message, though the phrase is in the article.
+- **Does until fixed:** nothing in the plugin; the real fix on our side is
+  counting exactly as `applyLink()` does (postlinkly-for-teme#1).
+
 ## Walls
 
 ### W1. A link suggestion can't check that its place is still right (G5, #540)
