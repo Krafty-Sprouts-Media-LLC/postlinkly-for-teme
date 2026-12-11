@@ -19,7 +19,7 @@ use Composer\Autoload\ClassLoader;
 // The plugin keeps no vendor/ of its own: Teme reads every file in a plugin's
 // folder when it loads it, and a dev vendor/ made each artisan call take
 // half a minute (FINDINGS H3).
-$temeDev = getenv('POSTLINKLY_TEME_DEV') ?: 'C:/Users/kings/Herd/postlinkly-teme';
+$temeDev = getenv('POSTLINKLY_TEME_DEV') ?: 'C:/Users/kings/Herd/balafama';
 $autoload = $temeDev.'/vendor/autoload.php';
 
 if (! is_file($autoload)) {

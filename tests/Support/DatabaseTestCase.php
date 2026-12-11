@@ -20,15 +20,17 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /**
  * Runs the plugin's migration exactly as Teme runs it, on PostgreSQL (never
  * SQLite, so a type or index the real database refuses fails here too).
  *
  * The connection comes from POSTLINKLY_TEST_DB_* (host, port, name, user,
- * password). The defaults are the dev site's `postgres_test` container on
- * port 5453. That container keeps its data in memory, so a restart wipes the
- * database; it is created again here when missing.
+ * password, and ADMIN for the database used to create the test one). The
+ * defaults are the local PostgreSQL on port 5432 and a `postlinkly_test`
+ * database, created when missing. A name that doesn't end in `_test` is
+ * refused, so the site database on the same server is never dropped into.
  *
  * @since 1.0.0
  */
@@ -76,8 +78,16 @@ abstract class DatabaseTestCase extends TestCase
         Facade::setFacadeApplication($app);
 
         $database = getenv('POSTLINKLY_TEST_DB_NAME') ?: 'postlinkly_test';
+
+        // These tests drop and recreate the plugin's tables. The development
+        // site's own database shares this server, so only a database whose
+        // name says it is for tests is ever touched.
+        if (! str_ends_with($database, '_test')) {
+            throw new RuntimeException("Refusing to run against \"{$database}\": the test database's name must end in _test.");
+        }
+
         $capsule = new Capsule($app);
-        $capsule->addConnection(self::connection('teme_test'), 'admin');
+        $capsule->addConnection(self::connection(getenv('POSTLINKLY_TEST_DB_ADMIN') ?: 'postgres'), 'admin');
         $capsule->addConnection(self::connection($database));
         $capsule->setAsGlobal();
 
@@ -85,7 +95,11 @@ abstract class DatabaseTestCase extends TestCase
         if ($exists === null) {
             // The name comes from this file or the tester's environment, never
             // from data, and PostgreSQL can't bind an identifier, so it is quoted.
-            $capsule->getConnection('admin')->statement('create database "'.str_replace('"', '', $database).'"');
+            // UTF-8 is spelled out because a server's default template may be
+            // a Windows code page, which can't hold every article's text.
+            $capsule->getConnection('admin')->statement(
+                'create database "'.str_replace('"', '', $database).'" encoding \'UTF8\' template template0 lc_collate \'C\' lc_ctype \'C\''
+            );
         }
 
         $app->instance('db', $capsule->getDatabaseManager());
@@ -112,7 +126,7 @@ abstract class DatabaseTestCase extends TestCase
         return [
             'driver' => 'pgsql',
             'host' => getenv('POSTLINKLY_TEST_DB_HOST') ?: '127.0.0.1',
-            'port' => getenv('POSTLINKLY_TEST_DB_PORT') ?: '5453',
+            'port' => getenv('POSTLINKLY_TEST_DB_PORT') ?: '5432',
             'database' => $database,
             'username' => getenv('POSTLINKLY_TEST_DB_USER') ?: 'teme',
             'password' => getenv('POSTLINKLY_TEST_DB_PASSWORD') ?: 'teme',

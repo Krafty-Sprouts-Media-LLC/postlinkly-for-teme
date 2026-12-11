@@ -50,33 +50,35 @@ plan is `plans/043-teme-plugin.md` in the Postlinkly WordPress repository.
 
 ## The development site
 
-Postlinkly's own Herd site, separate from `teme-dev`:
-`C:\Users\kings\Herd\postlinkly-teme`, served at `http://postlinkly-teme.test`.
-It installs this folder through a symlinked Composer `path` repository, so
-`postlinkly/core` is in its `vendor/`. Herd must be running, and Local by
-Flywheel stopped. See `DECISIONS.md` for ports and versions.
+balafama (`C:\Users\kings\Herd\balafama`, `http://balafama.test`), a local
+Teme site with real articles. It installs this folder through a symlinked
+Composer `path` repository, so `postlinkly/core` is in its `vendor/`. Read
+`balafama\workshop\AGENTS.md` first: balafama's database is real content, so
+**never run Teme's own test suite there, never wipe or reseed it, and never
+turn its config cache on**.
 
 ## Run the tests
 
-From this folder, with the dev site's tools:
+From this folder, with balafama's tools. The guard variables make sure that,
+even if Laravel were ever booted by mistake, it could only reach a throwaway
+database:
 
 ```powershell
-$env:PGCONNECT_TIMEOUT = '5'
-php C:\Users\kings\Herd\postlinkly-teme\vendor\bin\pest --configuration=phpunit.xml
-php C:\Users\kings\Herd\postlinkly-teme\vendor\bin\pint --config pint.json --test src tests database
-php -d memory_limit=1G C:\Users\kings\Herd\postlinkly-teme\vendor\bin\phpstan analyse -c phpstan.neon --no-progress
+$env:DB_CONNECTION = 'pgsql'; $env:DB_DATABASE = 'postlinkly_guard_test'; $env:APP_ENV = 'testing'
+php C:\Users\kings\Herd\balafama\vendor\bin\pest --configuration=phpunit.xml
+php C:\Users\kings\Herd\balafama\vendor\bin\pint --config pint.json --test src tests database
+php -d memory_limit=1G C:\Users\kings\Herd\balafama\vendor\bin\phpstan analyse -c phpstan.neon --no-progress
 ```
 
-Each test file names its base class with `uses()`: the site's Pest can load
-the site's own `tests/Pest.php` instead of this package's. `pint.json` is
-schedulely's (Laravel preset, keeping the `@package` header).
+Each test file names its base class with `uses()`, so a site's
+`tests/Pest.php` is never needed. `pint.json` is schedulely's (Laravel
+preset, keeping the `@package` header).
 
 - **Unit** tests need nothing.
-- **Database** tests use the dev site's `postgres_test` container (port 5453)
-  and their own `postlinkly_test` database, created when missing. Set
-  `POSTLINKLY_TEST_DB_*` to use another server.
-- `bin\smoke.ps1` enables the plugin on the dev site and checks its tables
-  and that the engine loads.
+- **Database** tests never boot Teme. They connect on their own to the local
+  PostgreSQL (port 5432) and use a `postlinkly_test` database, created as
+  UTF-8 when missing. `DatabaseTestCase` refuses any database whose name
+  doesn't end in `_test`. Set `POSTLINKLY_TEST_DB_*` to use another server.
 
 The first artisan or Composer run after new files land can take a minute or
 more on this machine, while Windows scans them. Run them with a time limit

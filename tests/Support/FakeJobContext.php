@@ -24,14 +24,19 @@ final class FakeJobContext implements JobContext
     /** @var list<array{0: int, 1: int, 2: string}> */
     public array $progress = [];
 
+    /** The closing line the run set, or null when it left "Finished." */
+    public ?string $summary = null;
+
     /**
      * @since 1.0.0
      *
      * @param  array<string, mixed>  $payload  What the job was queued with.
+     * @param  list<string>  $permissions  The plugin's own permissions the person holds.
      */
     public function __construct(
         private readonly array $payload = [],
         private readonly string $personId = '01JD00000000000000000ADMIN',
+        private readonly array $permissions = [],
     ) {}
 
     /**
@@ -66,5 +71,23 @@ final class FakeJobContext implements JobContext
     public function personId(): string
     {
         return $this->personId;
+    }
+
+    /**
+     * @since 1.0.0
+     */
+    public function summary(string $message): void
+    {
+        $this->summary = $message;
+    }
+
+    /**
+     * @since 1.0.0
+     *
+     * @return list<string>
+     */
+    public function permissions(): array
+    {
+        return $this->permissions;
     }
 }
