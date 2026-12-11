@@ -99,7 +99,7 @@ final class SuggestionStore
      * What the person did with an article's suggestions so far, and when
      * links were last looked for: one query, for the panel's rows.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @return object{used: int, discarded: int, lastFound: ?DateTimeImmutable}
      */
@@ -123,7 +123,7 @@ final class SuggestionStore
     /**
      * How many suggestions people have used, across the site.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function usedCount(): int
     {

@@ -7,7 +7,7 @@
  *
  * @package Postlinkly
  *
- * @since   1.0.0
+ * @since   1.1.0
  */
 
 declare(strict_types=1);
@@ -32,19 +32,19 @@ use Teme\Contracts\Jobs\JobHandler;
  * draft. A save with no person behind it runs as the administrator who
  * enabled the plugin, who may read every draft.
  *
- * @since 1.0.0
+ * @since 1.1.0
  */
 final class PlaceAgain implements JobHandler
 {
     /**
      * The job's key, as the manifest declares it.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public const KEY = 'place-again';
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function __construct(
         private readonly ContentReader $reader,
@@ -53,7 +53,7 @@ final class PlaceAgain implements JobHandler
     ) {}
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function handle(JobContext $context): void
     {

@@ -46,7 +46,7 @@ final class IndexSite implements JobHandler
     /**
      * The job's key, as the manifest declares it.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public const KEY = 'index-site';
 
@@ -59,6 +59,7 @@ final class IndexSite implements JobHandler
 
     /**
      * @since 1.0.0
+     * @since 1.1.0 Added the $jobs and $most parameters.
      */
     public function __construct(
         private readonly ContentReader $reader,
@@ -70,6 +71,7 @@ final class IndexSite implements JobHandler
 
     /**
      * @since 1.0.0
+     * @since 1.1.0 Reads with no person, queues the next run while articles are left, and sets a summary.
      */
     public function handle(JobContext $context): void
     {

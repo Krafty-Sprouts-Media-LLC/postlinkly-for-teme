@@ -7,7 +7,7 @@
  *
  * @package Postlinkly
  *
- * @since   1.0.0
+ * @since   1.1.0
  */
 
 declare(strict_types=1);
@@ -34,12 +34,12 @@ use Teme\Contracts\Admin\TableQuery;
  * linked to, how many have been read, how many still wait, and how many
  * suggestions people have used.
  *
- * @since 1.0.0
+ * @since 1.1.0
  */
 final class LinksArea implements PluginArea
 {
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function __construct(
         private readonly ItemIndex $index,
@@ -47,7 +47,7 @@ final class LinksArea implements PluginArea
     ) {}
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @return array<string, Figure>
      */
@@ -64,7 +64,7 @@ final class LinksArea implements PluginArea
     }
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function chart(string $page, string $block, AreaContext $context): Chart
     {
@@ -72,7 +72,7 @@ final class LinksArea implements PluginArea
     }
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function rows(string $record, TableQuery $query, AreaContext $context): RowPage
     {
@@ -80,7 +80,7 @@ final class LinksArea implements PluginArea
     }
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @return array<string, mixed>|null
      */
@@ -90,7 +90,7 @@ final class LinksArea implements PluginArea
     }
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @param  array<string, mixed>  $values
      */
@@ -100,7 +100,7 @@ final class LinksArea implements PluginArea
     }
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @param  list<string>  $ids
      */

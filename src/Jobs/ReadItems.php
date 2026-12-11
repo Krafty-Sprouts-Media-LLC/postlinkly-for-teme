@@ -7,7 +7,7 @@
  *
  * @package Postlinkly
  *
- * @since   1.0.0
+ * @since   1.1.0
  */
 
 declare(strict_types=1);
@@ -25,24 +25,24 @@ use Teme\Contracts\Jobs\JobHandler;
  * the person's rights don't change what is read; a draft or private item
  * simply stops being a target. Safe to run twice.
  *
- * @since 1.0.0
+ * @since 1.1.0
  */
 final class ReadItems implements JobHandler
 {
     /**
      * The job's key, as the manifest declares it.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public const KEY = 'read-items';
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function __construct(private readonly Indexer $indexer) {}
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function handle(JobContext $context): void
     {

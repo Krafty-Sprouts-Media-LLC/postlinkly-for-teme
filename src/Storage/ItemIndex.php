@@ -228,7 +228,7 @@ final class ItemIndex
      * In one language, how many link targets there are and how many of them
      * wait to be read: one query, for the panel's rows.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @return array{targets: int, waiting: int}
      */
@@ -246,7 +246,7 @@ final class ItemIndex
      * Across every language, how many link targets there are and how many of
      * them wait to be read.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @return array{targets: int, waiting: int}
      */
@@ -264,7 +264,7 @@ final class ItemIndex
      * The state of each of these items that the index holds: `read`,
      * `waiting` or `not-target`, by item ID.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @param  list<string>  $itemIds
      *
@@ -282,7 +282,7 @@ final class ItemIndex
     /**
      * How many link targets wait to be read.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function staleCount(): int
     {

@@ -38,6 +38,7 @@ use Postlinkly\Text\TextExtractor;
  * engine picked.
  *
  * @since 1.0.0
+ * @since 1.1.0 Counts matches as Teme's editor does: whole words, no code blocks.
  */
 final class LinkLocator
 {
@@ -45,6 +46,7 @@ final class LinkLocator
      * Places one anchor, or answers null when it can't be placed safely.
      *
      * @since 1.0.0
+     * @since 1.1.0 Counts matches as Teme's editor does: whole words, no code blocks.
      *
      * @param  DocumentText  $doc  The article.
      * @param  string  $anchor  The words the engine chose.

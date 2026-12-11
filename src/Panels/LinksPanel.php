@@ -50,6 +50,7 @@ final class LinksPanel implements EditorPanel
 
     /**
      * @since 1.0.0
+     * @since 1.1.0 Added the $settings parameter.
      */
     public function __construct(
         private readonly SuggestionStore $suggestions,
@@ -59,6 +60,7 @@ final class LinksPanel implements EditorPanel
 
     /**
      * @since 1.0.0
+     * @since 1.1.0 Adds rows about the site's reading and the article, and the action's saved values.
      */
     public function view(EditorPanelContext $context): PanelView
     {

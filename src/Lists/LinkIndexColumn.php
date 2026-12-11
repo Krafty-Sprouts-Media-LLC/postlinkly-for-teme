@@ -7,7 +7,7 @@
  *
  * @package Postlinkly
  *
- * @since   1.0.0
+ * @since   1.1.0
  */
 
 declare(strict_types=1);
@@ -24,14 +24,14 @@ use Teme\Contracts\Lists\ListRows;
  * Postlinkly has never heard of, such as a draft never published, gets no
  * cell, and Teme shows the empty state.
  *
- * @since 1.0.0
+ * @since 1.1.0
  */
 final class LinkIndexColumn implements ListColumn
 {
     /**
      * The column's id, as the manifest declares it.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public const ID = 'link-index';
 
@@ -47,12 +47,12 @@ final class LinkIndexColumn implements ListColumn
     ];
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function __construct(private readonly ItemIndex $index) {}
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @return array<string, Cell>
      */

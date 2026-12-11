@@ -33,6 +33,7 @@ use Teme\Contracts\Content\ReadRefused;
  * unless its reading has been refused.
  *
  * @since 1.0.0
+ * @since 1.1.0 Also reads published text, as ItemBodyReader.
  */
 final class FakeContentReader implements ContentReader, ItemBodyReader
 {
@@ -84,7 +85,7 @@ final class FakeContentReader implements ContentReader, ItemBodyReader
      * Saves a draft over an item without publishing it: `draft()` answers
      * it, while `body()` keeps answering the published text.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @param  array<string, mixed>  $body  The draft's Tiptap document.
      */
@@ -99,7 +100,7 @@ final class FakeContentReader implements ContentReader, ItemBodyReader
     /**
      * Makes body() refuse this item, as for one too large to read.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function refuseBody(string $id): void
     {
@@ -177,7 +178,7 @@ final class FakeContentReader implements ContentReader, ItemBodyReader
     }
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function body(string $itemId): ItemBody
     {

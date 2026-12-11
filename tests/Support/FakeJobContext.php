@@ -29,6 +29,7 @@ final class FakeJobContext implements JobContext
 
     /**
      * @since 1.0.0
+     * @since 1.1.0 Added the $permissions parameter.
      *
      * @param  array<string, mixed>  $payload  What the job was queued with.
      * @param  list<string>  $permissions  The plugin's own permissions the person holds.
@@ -74,7 +75,7 @@ final class FakeJobContext implements JobContext
     }
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function summary(string $message): void
     {
@@ -82,7 +83,7 @@ final class FakeJobContext implements JobContext
     }
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @return list<string>
      */

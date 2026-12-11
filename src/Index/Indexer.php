@@ -51,6 +51,7 @@ final class Indexer
 
     /**
      * @since 1.0.0
+     * @since 1.1.0 Reads published text through ItemBodyReader instead of ContentReader.
      */
     public function __construct(
         private readonly ItemBodyReader $bodies,
@@ -62,6 +63,7 @@ final class Indexer
      * whether it is a target whose words now need reading.
      *
      * @since 1.0.0
+     * @since 1.1.0 Takes no person, and answers whether the item needs reading.
      */
     public function published(ItemRef $item): bool
     {
@@ -97,6 +99,7 @@ final class Indexer
      * words now need reading.
      *
      * @since 1.0.0
+     * @since 1.1.0 Takes no person, and answers whether the item needs reading.
      */
     public function visibilityChanged(ItemRef $item, string $to): bool
     {
@@ -144,7 +147,7 @@ final class Indexer
      * item becomes a target with its current words, and anything else stops
      * being one. Answers the item when it is a target.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function refresh(string $itemId): ?ItemRef
     {
@@ -171,6 +174,7 @@ final class Indexer
      * whether it is a target is still the hourly listing's call.
      *
      * @since 1.0.0
+     * @since 1.1.0 Reads the published revision with no person, and answers the item or null.
      */
     public function read(string $itemId): ?ItemRef
     {

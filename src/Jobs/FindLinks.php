@@ -55,6 +55,7 @@ final class FindLinks implements JobHandler
 
     /**
      * @since 1.0.0
+     * @since 1.1.0 Takes the panel's values, fails permanently when it can't work, and sets a summary.
      */
     public function handle(JobContext $context): void
     {

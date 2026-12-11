@@ -7,7 +7,7 @@
  *
  * @package Postlinkly
  *
- * @since   1.0.0
+ * @since   1.1.0
  */
 
 declare(strict_types=1);
@@ -21,7 +21,7 @@ return new class extends Migration
     /**
      * Adds the column and the index the filter needs. Teme runs only up().
      *
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function up(): void
     {

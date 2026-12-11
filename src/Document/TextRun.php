@@ -31,6 +31,7 @@ namespace Postlinkly\Teme\Document;
  *   of the runs either side.
  *
  * @since 1.0.0
+ * @since 1.1.0 Text in a code block is no longer counted.
  */
 final readonly class TextRun
 {

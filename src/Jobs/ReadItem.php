@@ -7,7 +7,7 @@
  *
  * @package Postlinkly
  *
- * @since   1.0.0
+ * @since   1.1.0
  */
 
 declare(strict_types=1);
@@ -26,24 +26,24 @@ use Teme\Contracts\Jobs\JobHandler;
  * It reads the published revision, which needs no person, and is safe to run
  * twice: a second run records the same words.
  *
- * @since 1.0.0
+ * @since 1.1.0
  */
 final class ReadItem implements JobHandler
 {
     /**
      * The job's key, as the manifest declares it.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public const KEY = 'read-item';
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function __construct(private readonly Indexer $indexer) {}
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function handle(JobContext $context): void
     {

@@ -85,6 +85,7 @@ final class PostlinklyTeme implements HasEditorPanels, HasListColumns, HasPlugin
      * to the plugin's settings before anything can run one.
      *
      * @since 1.0.0
+     * @since 1.1.0 Added the $bodies and $jobs parameters.
      *
      * @param  ContentReader  $reader  Reads the draft being edited, and lists published items.
      * @param  ItemBodyReader  $bodies  Reads a published item's text, with no person needed.
@@ -111,6 +112,7 @@ final class PostlinklyTeme implements HasEditorPanels, HasListColumns, HasPlugin
      * article is queued, so the person saving never waits for it.
      *
      * @since 1.0.0
+     * @since 1.1.0 Listeners queue jobs instead of reading in the request.
      *
      * @param  Hooks  $hooks  Teme's hook registry.
      */
@@ -156,7 +158,7 @@ final class PostlinklyTeme implements HasEditorPanels, HasListColumns, HasPlugin
      * Returns the plugin's content-list columns, by the id the manifest
      * declares.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @return array<string, ListColumn>
      */
@@ -168,7 +170,7 @@ final class PostlinklyTeme implements HasEditorPanels, HasListColumns, HasPlugin
     /**
      * Returns the plugin's card under Tools: how far the site has been read.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      */
     public function pluginArea(): PluginArea
     {
@@ -179,6 +181,7 @@ final class PostlinklyTeme implements HasEditorPanels, HasListColumns, HasPlugin
      * Returns a handler for each job the manifest declares.
      *
      * @since 1.0.0
+     * @since 1.1.0 Added read-item, place-again and read-items.
      *
      * @return array<string, JobHandler>
      */

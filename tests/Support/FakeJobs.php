@@ -7,7 +7,7 @@
  *
  * @package Postlinkly
  *
- * @since   1.0.0
+ * @since   1.1.0
  */
 
 declare(strict_types=1);
@@ -24,7 +24,7 @@ use Teme\Contracts\Jobs\QueueOptions;
  * as in tests; this does the same once {@see runWith()} is called, so a hook
  * that queues work has done it by the time the hook returns.
  *
- * @since 1.0.0
+ * @since 1.1.0
  */
 final class FakeJobs implements Jobs
 {
@@ -41,7 +41,7 @@ final class FakeJobs implements Jobs
     /**
      * Runs queued jobs at once with these handlers, as this person.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @param  array<string, JobHandler>  $handlers  The plugin's jobs, by key.
      * @param  string  $personId  Who each run acts for.
@@ -53,7 +53,7 @@ final class FakeJobs implements Jobs
     }
 
     /**
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @param  array<string, mixed>  $payload
      */
@@ -80,7 +80,7 @@ final class FakeJobs implements Jobs
     /**
      * The keys queued so far, in order.
      *
-     * @since 1.0.0
+     * @since 1.1.0
      *
      * @return list<string>
      */
