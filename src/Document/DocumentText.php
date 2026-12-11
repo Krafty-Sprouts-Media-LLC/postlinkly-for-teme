@@ -163,7 +163,10 @@ final readonly class DocumentText
         $marks = self::markTypes($node);
         $linked = in_array('link', $marks, true);
         $code = in_array('code', $marks, true);
-        $counted = ! $linked && ! $code;
+        // The editor skips text that is a link, inline code, or inside a code
+        // block when it counts matches (temecms/teme#536), so those runs
+        // don't count here either.
+        $counted = ! $linked && ! $code && ! $inCode;
 
         $target = self::linkTarget($node);
         if ($target !== null) {

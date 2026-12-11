@@ -29,8 +29,13 @@ first listed. "Unverified" means not yet reproduced on the dev site (plan Task
     original phrase's length, which differs for characters like "İ".
 - **Did instead:** count as the editor does, and place links only on whole
   words, inside one linkable node, outside code blocks and headings.
-- **Status:** confirmed in Teme's code by the Teme session; unverified on the
-  dev site.
+- **Status (2026-12-11):** Teme fixed #536, #537 and #539 in 1.3.3; #538 was
+  closed as a documented limit. The editor now counts whole words only, skips
+  code blocks, folds with `toLocaleLowerCase('en-US')` and maps positions
+  back. The plugin kept the old rules until a live test on 1.23.0 showed a
+  "car" suggestion doing nothing (postlinkly-for-teme#1); `LinkLocator` now
+  counts exactly as `applyLink()` does, with a test per rule. The guide still
+  doesn't spell the rules out; they live in `AUDIT-1.24.md`.
 
 ### H2. Whether a folder plugin's own `vendor/` is autoloaded isn't said (#542)
 - **Expected:** the development-site guide to say whether a plugin loaded from

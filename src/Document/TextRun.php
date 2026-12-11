@@ -21,11 +21,11 @@ namespace Postlinkly\Teme\Document;
  * right n, Postlinkly has to count matches exactly where the editor counts
  * them, which is not the same as where a link is welcome:
  *
- * - `counted`: the editor counts matches here. It skips only text carrying a
- *   `link` or `code` mark, so code-block and heading text are counted
- *   (FINDINGS H1, temecms/teme#536).
- * - `linkable`: Postlinkly may place a link here: counted, inside a
- *   paragraph, and not in a code block.
+ * - `counted`: the editor counts matches here. It skips text carrying a
+ *   `link` or `code` mark and text inside a code block (temecms/teme#536);
+ *   heading text is counted.
+ * - `linkable`: Postlinkly may place a link here: counted and inside a
+ *   paragraph.
  * - `offset`: where the run starts in its paragraph's text, in characters,
  *   so a match can be checked against the sentence and against the letters
  *   of the runs either side.

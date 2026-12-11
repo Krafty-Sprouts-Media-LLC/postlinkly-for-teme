@@ -57,11 +57,11 @@ it('reads list items as paragraphs', function (): void {
         ->and($text->paragraphs)->toBe([0 => 'Daily walks', 1 => 'Weekly baths']);
 });
 
-it('counts code block text, as the editor does, but never offers it for a link', function (): void {
+it('neither counts code block text, as the editor does, nor offers it for a link', function (): void {
     $runs = DocumentText::read(D::doc(D::codeBlock('cat food')))->runs;
 
     expect($runs)->toHaveCount(1)
-        ->and($runs[0]->counted)->toBeTrue()
+        ->and($runs[0]->counted)->toBeFalse()
         ->and($runs[0]->linkable)->toBeFalse()
         ->and($runs[0]->paragraph)->toBe(-1);
 });

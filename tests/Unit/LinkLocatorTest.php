@@ -27,23 +27,57 @@ function placeIn(array $document, string $anchor, string $sentence): ?Placement
     return (new LinkLocator)->place(DocumentText::read($document), $anchor, $sentence);
 }
 
-it('counts matches as the editor does: inside code marks no, inside longer words yes', function (): void {
+it('counts matches as the editor does: not in code marks, not inside longer words', function (): void {
     $document = D::doc(D::paragraph('Cat food. ', ['text' => 'cat', 'mark' => 'code'], ' in code. The category. A cat here.'));
 
     $placement = placeIn($document, 'cat', 'A cat here');
 
-    // "Cat" in "Cat food" is 1, the code mark is skipped, "category" is 2.
-    expect($placement?->occurrence)->toBe(3)
+    // "Cat" in "Cat food" is 1; the code mark and "category" don't count.
+    expect($placement?->occurrence)->toBe(2)
         ->and($placement?->phrase)->toBe('cat');
 });
 
-it('counts a code block before the anchor, as the editor does', function (): void {
+it('does not count a code block, as the editor does', function (): void {
     $document = D::doc(
         D::codeBlock('cat'),
         D::paragraph('Cat food. ', ['text' => 'cat', 'mark' => 'code'], ' in code. The category. A cat here.'),
     );
 
-    expect(placeIn($document, 'cat', 'A cat here')?->occurrence)->toBe(4);
+    expect(placeIn($document, 'cat', 'A cat here')?->occurrence)->toBe(2);
+});
+
+it('does not count a word that only starts with the phrase', function (): void {
+    // The live test's "car": counted inside "care", the plugin asked for a
+    // second match the editor didn't have, and Use did nothing.
+    expect(placeIn(D::doc(D::paragraph('Take care of the car.')), 'car', 'Take care of the car')?->occurrence)->toBe(1);
+});
+
+it('counts a heading, as the editor does', function (): void {
+    $document = D::doc(D::heading('Cat care'), D::paragraph('A cat here.'));
+
+    expect(placeIn($document, 'cat', 'A cat here')?->occurrence)->toBe(2);
+});
+
+it('counts a match in bold text like any other', function (): void {
+    $document = D::doc(D::paragraph(['text' => 'cat', 'mark' => 'bold'], ' and a cat.'));
+
+    expect(placeIn($document, 'cat', 'and a cat')?->occurrence)->toBe(2);
+});
+
+it('counts a match followed by a letter in the next run, as the editor does', function (): void {
+    // The editor judges word edges inside one text node, so "cat" before a
+    // bold "s" counts. Postlinkly still won't place a link there.
+    $document = D::doc(D::paragraph('Many cat', ['text' => 's', 'mark' => 'bold'], ' sleep. A cat here.'));
+
+    expect(placeIn($document, 'cat', 'A cat here')?->occurrence)->toBe(2);
+});
+
+it('keeps positions right after a letter that lowercases to two', function (): void {
+    // "İ" lowercases to "i" plus a combining dot, one character longer.
+    $placement = placeIn(D::doc(D::paragraph('İzmir and a cat.')), 'cat', 'İzmir and a cat');
+
+    expect($placement?->start)->toBe(12)
+        ->and($placement?->phrase)->toBe('cat');
 });
 
 it('does not count matches inside an existing link', function (): void {
@@ -55,7 +89,7 @@ it('does not count matches inside an existing link', function (): void {
 it('chooses a whole-word match over an earlier part of a word', function (): void {
     $placement = placeIn(D::doc(D::paragraph('The category and the cat.')), 'cat', 'The category and the cat');
 
-    expect($placement?->occurrence)->toBe(2)
+    expect($placement?->occurrence)->toBe(1)
         ->and($placement?->start)->toBe(21);
 });
 

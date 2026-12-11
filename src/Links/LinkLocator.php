@@ -21,13 +21,21 @@ use Postlinkly\Text\TextExtractor;
  * Turns "link these words in this sentence" into what Teme's editor needs:
  * the words as written, and which of their matches to wrap.
  *
- * The editor counts matches its own way (FINDINGS H1): case-insensitively,
- * as substrings ("cat" inside "category" counts), within one text node at a
- * time, skipping only text that is already a link or inline code. A wrong
- * count puts the link on other words, so matches are counted here exactly
- * that way. The match chosen is stricter than the count: it must be whole
- * words, inside a paragraph, inside the sentence the engine picked, and in
- * one text node.
+ * The editor's `applyLink()` counts matches its own way, and a wrong count
+ * puts the link on other words or nowhere, so matches are counted here
+ * exactly as it does:
+ *
+ * - one text node at a time, in document order, headings included;
+ * - skipping text that is a link, inline code, or inside a code block;
+ * - case folded with full Unicode lowercasing (the editor uses
+ *   `toLocaleLowerCase('en-US')`);
+ * - whole words only, the edges judged inside the same node, so "cat" in
+ *   "category" doesn't count, while "cat" followed by a bold "s" does;
+ * - each search resuming after the previous hit, counted or not.
+ *
+ * The match chosen is stricter than the count: whole words in its paragraph
+ * (not just its node), inside a paragraph, and inside the sentence the
+ * engine picked.
  *
  * @since 1.0.0
  */
@@ -45,7 +53,7 @@ final class LinkLocator
      */
     public function place(DocumentText $doc, string $anchor, string $sentence, array $taken = []): ?Placement
     {
-        $needle = mb_strtolower(trim($anchor));
+        $needle = self::fold(trim($anchor));
 
         if ($needle === '') {
             return null;
@@ -111,9 +119,9 @@ final class LinkLocator
     }
 
     /**
-     * Every match of the lowercased needle as the editor counts it: in
-     * counted runs, in document order, each search resuming after the last
-     * match.
+     * Every match of the folded needle that the editor counts, numbered as
+     * it numbers them. Start and end are positions in the run's text as
+     * written, not in its folded copy.
      *
      * @return list<array{0: int, 1: int, 2: int, 3: int}> Run, start, end and match number.
      */
@@ -128,16 +136,70 @@ final class LinkLocator
                 continue;
             }
 
-            $lower = mb_strtolower($run->text);
-            $at = mb_strpos($lower, $needle);
+            $folded = self::fold($run->text);
+            $at = mb_strpos($folded, $needle);
 
             while ($at !== false) {
-                $found[] = [$index, $at, $at + $length, ++$seen];
-                $at = mb_strpos($lower, $needle, $at + $length);
+                // A hit inside a longer word is skipped but still moves the
+                // search past it, exactly as the editor's loop does.
+                if (self::onWordEdges($folded, $at, $length)) {
+                    $found[] = [
+                        $index,
+                        self::originalIndex($run->text, $at),
+                        self::originalIndex($run->text, $at + $length),
+                        ++$seen,
+                    ];
+                }
+
+                $at = mb_strpos($folded, $needle, $at + $length);
             }
         }
 
         return $found;
+    }
+
+    /**
+     * Lowercases the way the editor's `toLocaleLowerCase('en-US')` does: full
+     * Unicode case mapping, so "İ" becomes two characters, and no locale
+     * rules such as Turkish dotless i.
+     */
+    private static function fold(string $text): string
+    {
+        return mb_strtolower($text, 'UTF-8');
+    }
+
+    /**
+     * Whether the match at $at in the folded text has no letter or digit
+     * right before or after it within the same text.
+     */
+    private static function onWordEdges(string $folded, int $at, int $length): bool
+    {
+        $before = $at > 0 ? mb_substr($folded, $at - 1, 1) : '';
+        $after = mb_substr($folded, $at + $length, 1);
+
+        return preg_match('/[\p{L}\p{N}]/u', $before) !== 1 && preg_match('/[\p{L}\p{N}]/u', $after) !== 1;
+    }
+
+    /**
+     * Maps a position in the folded text back to the text as written. Folding
+     * can change length ("İ" folds to "i" plus a combining dot), and a
+     * position taken from the folded copy would then point at the wrong
+     * letters.
+     */
+    private static function originalIndex(string $original, int $foldedTarget): int
+    {
+        $foldedAt = 0;
+        $length = mb_strlen($original);
+
+        for ($i = 0; $i < $length; $i++) {
+            if ($foldedAt >= $foldedTarget) {
+                return $i;
+            }
+
+            $foldedAt += mb_strlen(self::fold(mb_substr($original, $i, 1)));
+        }
+
+        return $length;
     }
 
     /**
@@ -255,7 +317,7 @@ final class LinkLocator
     private function matchesUpTo(DocumentText $doc, Placement $placement): array
     {
         return array_values(array_filter(
-            $this->matches($doc, mb_strtolower($placement->phrase)),
+            $this->matches($doc, self::fold($placement->phrase)),
             static fn (array $match): bool => $match[3] <= $placement->occurrence,
         ));
     }
