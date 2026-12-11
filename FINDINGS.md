@@ -51,6 +51,9 @@ first listed. "Unverified" means not yet reproduced on the dev site (plan Task
 - **Did instead:** Find links reads only `itemId`, and takes the revision
   from the draft it reads (`ItemSnapshot::$revisionId`), which is the one its
   suggestions must be placed for anyway.
+- **2026-12-11:** Teme's code (`RunEditorPanelAction`) puts the form's
+  values under `values`, by field key; Find links now reads `values.most`
+  and `values.skip`. The guide still doesn't name the key.
 
 ### H4. A suggestion's id must be lower case, but Teme's item IDs are upper case
 - **Expected:** to use a target's item ID in a suggestion's id. The guide
@@ -76,12 +79,15 @@ first listed. "Unverified" means not yet reproduced on the dev site (plan Task
   dropped. Unsaved edits before Use remain a risk.
 
 ### W2. No read of an item's published revision (G6; Teme SEO finding 13)
-- **Did instead:** the index uses each item's working revision; the README
-  says so.
+- **Did instead:** the index used each item's working revision.
+- **Solved (Teme 1.11.0, #855):** `ItemBodyReader::body()` reads the
+  published revision with no person; the index uses it since 2026-12-11.
 
 ### W3. A scheduled publication has no person to read the item as (G7; Teme SEO finding 8)
-- **Did instead:** such an item is marked stale and read by the hourly job,
+- **Did instead:** such an item was marked stale and read by the hourly job,
   as the administrator who enabled the plugin.
+- **Solved:** reading the published body needs no person, so a scheduled
+  publication is read like any other, in a queued `read-item` job.
 
 ### W4. The testing kit writes items with empty bodies (G8; Teme SEO finding 9)
 - **Did instead:** tests use fakes of `ContentReader` that answer fixture
@@ -89,6 +95,17 @@ first listed. "Unverified" means not yet reproduced on the dev site (plan Task
 
 ### W5. A plugin can't add a field to an item (G9; Teme SEO finding 1)
 - **Did instead:** target keywords are left out of 1.0.
+- **2026-12-11:** `contributes.searchSection` now gives a plugin its own
+  fields (#856, 1.11.0), but `ItemBodyReader::body()` drops them: `ItemBody`
+  carries only the type's fields, and `own` exists only on a draft, which
+  needs a person and isn't what visitors read. Filed as
+  temecms/teme#1153. Link keywords wait for it.
+
+### W7. A figures block can't say it isn't about a period
+- **Seen (unverified until the Tools card is agreed to on balafama):** the
+  admin-area guide says a page with figures shows the period menu. The Tools
+  card's figures (articles read, waiting) describe the site now, so a period
+  menu there would mislead. To check live, then file if it shows.
 
 ### W6. The editor's link placement has no tests (G10, #541)
 - **Did instead:** plan Task 8 checks it by hand in the dev site's editor.
