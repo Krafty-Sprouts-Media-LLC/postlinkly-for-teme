@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -62,5 +63,10 @@ return new class extends Migration
             $table->unsignedInteger('orphaned')->default(0);
             $table->unsignedInteger('broken')->default(0);
         });
+
+        // Items read before this version have no links recorded. Marking them
+        // for scanning keeps them "Not scanned yet" until the next scan reads
+        // their links, instead of calling every one of them orphaned.
+        DB::table('postlinkly_items')->update(['stale' => true]);
     }
 };

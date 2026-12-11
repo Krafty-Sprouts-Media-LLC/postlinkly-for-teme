@@ -125,6 +125,34 @@ first listed. "Unverified" means not yet reproduced on the dev site (plan Task
 ### W6. The editor's link placement has no tests (G10, #541)
 - **Did instead:** plan Task 8 checks it by hand in the dev site's editor.
 
+### W9. A list cell holds one value (temecms/teme#1185)
+- **Expected:** the WordPress plugin's Link profile cell: health dot, links
+  in / out / external pills with icons, orphan warning, each opening the
+  link report.
+- **Did instead (1.2.0):** three columns, Links in, Links out and a Link
+  health badge. External links are only in the Link report.
+
+### W10. A plugin area's pages are tabs only (temecms/teme#1186)
+- **Expected:** the pages as a sidebar, with a "More" group, as the design
+  has it.
+- **Did instead:** Overview, Link report, Orphaned posts, Broken links and
+  Settings as Teme's tabs; the "More" pages wait.
+
+### W11. Records can't be read-only (temecms/teme#1187)
+- **Expected:** opening a Link report row shows its links, with no Save.
+- **Did instead:** the row's `edit` opens the record with its links in
+  text fields; `save()` refuses with a sentence saying links change by
+  editing the posts.
+
+### W12. Panel suggestions have only Use and Discard (temecms/teme#1188)
+- **Expected:** "Never suggest this page", and − / + on the link text.
+- **Did instead:** nothing; Discard hides a suggestion for that post only.
+
+### W13. A plugin can't read an item's links (temecms/teme#1189)
+- **Expected:** Teme's own link record, through a read socket.
+- **Did instead:** the plugin parses each published body's link marks while
+  it scans it, and keeps its own `postlinkly_links` table.
+
 ## Core
 
 ### C1. The engine identifies items by integer; Teme's IDs are strings
