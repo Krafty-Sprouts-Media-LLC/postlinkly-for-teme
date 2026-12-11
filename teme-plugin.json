@@ -6,7 +6,7 @@
     "description": "Suggests internal links to your published articles while you write, using words already in your text. You choose which links to add.",
     "version": "1.0.0",
     "requires": {
-        "teme": "^1.0"
+        "teme": "^1.11"
     },
     "plugin": "Postlinkly\\Teme\\PostlinklyTeme",
     "license": "GPL-2.0-or-later",
@@ -24,6 +24,8 @@
     ],
     "jobs": [
         {"key": "index-site", "label": "Read the site for link suggestions", "long": true, "tries": 1},
+        {"key": "read-item", "label": "Read an article for link suggestions", "tries": 3},
+        {"key": "place-again", "label": "Check link suggestions after a save", "tries": 3},
         {"key": "find-links", "label": "Find link suggestions", "tries": 1}
     ],
     "schedules": [

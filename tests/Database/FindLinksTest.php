@@ -19,6 +19,7 @@ use Postlinkly\Teme\Tests\Support\Documents as D;
 use Postlinkly\Teme\Tests\Support\FakeContentReader;
 use Postlinkly\Teme\Tests\Support\FakeHooks;
 use Postlinkly\Teme\Tests\Support\FakeJobContext;
+use Postlinkly\Teme\Tests\Support\FakeJobs;
 use Postlinkly\Teme\Tests\Support\FakeSettingsReader;
 use Teme\Contracts\Content\ContentPublished;
 use Teme\Contracts\Content\ContentSaved;
@@ -26,6 +27,7 @@ use Teme\Contracts\Content\ContentUnpublished;
 use Teme\Contracts\Editor\EditorPanelContext;
 use Teme\Contracts\Editor\PanelView;
 use Teme\Contracts\Editor\SuggestedChange;
+use Teme\Contracts\Jobs\JobFailed;
 
 uses(DatabaseTestCase::class);
 
@@ -44,8 +46,10 @@ function linkSite(): array
 {
     $reader = new FakeContentReader;
     $hooks = new FakeHooks;
-    $plugin = new PostlinklyTeme($reader, new FakeSettingsReader);
+    $jobs = new FakeJobs;
+    $plugin = new PostlinklyTeme($reader, $reader, new FakeSettingsReader, $jobs);
     $plugin->register($hooks);
+    $jobs->runWith($plugin->jobs(), AUTHOR);
 
     foreach ([PEACE => ['Peace Lily Care', 'How to water and feed a peace lily through the year.'], SNAKE => ['Snake Plant Basics', 'A snake plant needs very little water.']] as $id => [$title, $text]) {
         $hooks->send(new ContentPublished($reader->put($id, $title, D::doc(D::paragraph($text))), 'rev', true, FakeContentReader::now(), AUTHOR));
@@ -99,6 +103,27 @@ it('stores the placed suggestions and shows them in the panel as links', functio
         ->and($view->tone)->toBe('info');
 });
 
+it('closes a run with a summary of what it found', function (): void {
+    [$reader, , $plugin] = linkSite();
+    $reader->put(DRAFT, 'Winter houseplant care', D::doc(D::paragraph('Most people overwater a peace lily in winter.')), 'draft');
+    $context = new FakeJobContext(['panel' => 'links', 'action' => 'find', 'itemId' => DRAFT], AUTHOR);
+
+    $plugin->jobs()['find-links']->handle($context);
+
+    expect($context->summary)->toMatch('/^Found \d+ links? for “Winter houseplant care”\.$/');
+});
+
+it('fails for good, without a retry, when it can never work', function (array $payload): void {
+    [$reader, , $plugin] = linkSite();
+    $reader->put(DRAFT, 'Winter houseplant care', D::doc(D::paragraph('Text.')), 'draft');
+    $reader->refuse(DRAFT);
+
+    $plugin->jobs()['find-links']->handle(new FakeJobContext($payload, AUTHOR));
+})->with([
+    'no article' => [[]],
+    'a draft the person may not read' => [['itemId' => DRAFT]],
+])->throws(JobFailed::class);
+
 it('does not suggest an article the draft already links to', function (): void {
     [$reader, , $plugin] = linkSite();
 
@@ -146,7 +171,7 @@ it('hides a suggestion whose target is no longer public', function (): void {
 
 it('says the site is still being read when nothing in the language is indexed yet', function (): void {
     $reader = new FakeContentReader;
-    $plugin = new PostlinklyTeme($reader, new FakeSettingsReader);
+    $plugin = new PostlinklyTeme($reader, $reader, new FakeSettingsReader, new FakeJobs);
     $reader->put(DRAFT, 'Winter houseplant care', D::doc(D::paragraph('Text.')), 'draft');
 
     $view = panelView($reader, $plugin);

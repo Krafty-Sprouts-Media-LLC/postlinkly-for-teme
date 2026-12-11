@@ -2,8 +2,8 @@
 /**
  * Filename: IndexSite.php
  * Author: Krafty Sprouts Media, LLC
- * Description: The hourly job: brings the site index in line with what the
- *              site publishes, and reads the words that are out of date.
+ * Description: Brings the site index in line with what the site publishes,
+ *              and reads the words that are out of date.
  *
  * @package Postlinkly
  *
@@ -18,25 +18,38 @@ use Postlinkly\Teme\Index\Indexer;
 use Postlinkly\Teme\Storage\ItemIndex;
 use Teme\Contracts\Content\ContentReader;
 use Teme\Contracts\Content\ItemQuery;
-use Teme\Contracts\Content\ReadRefused;
 use Teme\Contracts\Jobs\JobContext;
 use Teme\Contracts\Jobs\JobHandler;
+use Teme\Contracts\Jobs\Jobs;
+use Teme\Contracts\Jobs\QueueOptions;
 
 /**
  * Walks every published item a visitor can open. What it lists is a link
  * target; a target it no longer lists isn't (it was unpublished, hidden or
  * protected while no hook was heard). Then it reads the targets whose words
- * are stale, at most {@see MOST} a run, so a large site is read over several
- * hourly runs instead of overrunning one.
+ * are stale, at most {@see MOST} a run, so one run never holds a worker for
+ * long.
  *
- * Runs as the administrator who enabled the plugin, who may read every
- * draft. The settings action "Read the whole site again" queues it with
- * `{"action": "read-site"}`, which marks every item stale first.
+ * When stale targets are left, the run queues the next one at once, so a
+ * large site's first reading finishes in one sitting instead of one batch an
+ * hour. The schedule then only catches what hooks missed.
+ *
+ * Safe to run twice, as Teme may after an update cuts a run off: listing and
+ * reading record the same state again. The settings action "Read the whole
+ * site again" queues it with `{"action": "read-site"}`, which marks every
+ * item stale first.
  *
  * @since 1.0.0
  */
 final class IndexSite implements JobHandler
 {
+    /**
+     * The job's key, as the manifest declares it.
+     *
+     * @since 1.0.0
+     */
+    public const KEY = 'index-site';
+
     /**
      * The most items read in one run.
      *
@@ -51,6 +64,8 @@ final class IndexSite implements JobHandler
         private readonly ContentReader $reader,
         private readonly Indexer $indexer,
         private readonly ItemIndex $index,
+        private readonly Jobs $jobs,
+        private readonly int $most = self::MOST,
     ) {}
 
     /**
@@ -58,8 +73,6 @@ final class IndexSite implements JobHandler
      */
     public function handle(JobContext $context): void
     {
-        $person = $context->personId();
-
         if (($context->payload()['action'] ?? null) === 'read-site') {
             $this->index->markAllStale();
         }
@@ -85,7 +98,7 @@ final class IndexSite implements JobHandler
             }
         }
 
-        $stale = $this->index->staleIds(self::MOST);
+        $stale = $this->index->staleIds($this->most);
         $total = count($stale);
 
         foreach ($stale as $done => $itemId) {
@@ -93,13 +106,20 @@ final class IndexSite implements JobHandler
                 $context->progress($done, $total, 'Reading articles');
             }
 
-            try {
-                $this->indexer->read($itemId, $person);
-            } catch (ReadRefused) {
-                // Left stale; the next run tries again.
-            }
+            $this->indexer->read($itemId);
         }
 
-        $context->progress($total, $total, $total === 1 ? 'Read 1 article.' : 'Read '.$total.' articles.');
+        $context->progress($total, $total, 'Done');
+        $left = $this->index->staleCount();
+
+        if ($left > 0) {
+            // The unique key keeps a burst of runs to one waiting follow-up.
+            $this->jobs->queue(self::KEY, ['action' => 'continue'], null, new QueueOptions(uniqueKey: 'index-site:continue'));
+        }
+
+        $read = $total === 1 ? 'Read 1 article' : 'Read '.$total.' articles';
+        $context->summary($left > 0
+            ? $read.'; '.$left.' still to read, continuing now.'
+            : $read.'. Every published article is read.');
     }
 }

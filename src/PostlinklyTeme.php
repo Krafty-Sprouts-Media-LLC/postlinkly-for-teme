@@ -15,12 +15,13 @@ declare(strict_types=1);
 namespace Postlinkly\Teme;
 
 use Postlinkly\Extension\Filters;
-use Postlinkly\Teme\Document\DocumentText;
 use Postlinkly\Teme\Engine\EngineFactory;
 use Postlinkly\Teme\Engine\SettingsFilters;
 use Postlinkly\Teme\Index\Indexer;
 use Postlinkly\Teme\Jobs\FindLinks;
 use Postlinkly\Teme\Jobs\IndexSite;
+use Postlinkly\Teme\Jobs\PlaceAgain;
+use Postlinkly\Teme\Jobs\ReadItem;
 use Postlinkly\Teme\Links\LinkLocator;
 use Postlinkly\Teme\Panels\LinksPanel;
 use Postlinkly\Teme\Storage\ItemIndex;
@@ -33,12 +34,15 @@ use Teme\Contracts\Content\ContentSaved;
 use Teme\Contracts\Content\ContentTrashed;
 use Teme\Contracts\Content\ContentUnpublished;
 use Teme\Contracts\Content\ContentVisibilityChanged;
-use Teme\Contracts\Content\ReadRefused;
+use Teme\Contracts\Content\ItemBodyReader;
+use Teme\Contracts\Content\ItemRef;
 use Teme\Contracts\Editor\EditorPanel;
 use Teme\Contracts\Editor\HasEditorPanels;
 use Teme\Contracts\Hooks\Hooks;
 use Teme\Contracts\Jobs\JobHandler;
+use Teme\Contracts\Jobs\Jobs;
 use Teme\Contracts\Jobs\PluginHasJobs;
+use Teme\Contracts\Jobs\QueueOptions;
 use Teme\Contracts\Plugins\Plugin;
 use Teme\Contracts\Settings\SettingsReader;
 
@@ -75,15 +79,19 @@ final class PostlinklyTeme implements HasEditorPanels, Plugin, PluginHasJobs
      *
      * @since 1.0.0
      *
-     * @param  ContentReader  $reader  Reads published items and drafts.
+     * @param  ContentReader  $reader  Reads the draft being edited, and lists published items.
+     * @param  ItemBodyReader  $bodies  Reads a published item's text, with no person needed.
      * @param  SettingsReader  $settings  Reads the plugin's settings.
+     * @param  Jobs  $jobs  Queues the plugin's background work.
      */
     public function __construct(
         private readonly ContentReader $reader,
+        ItemBodyReader $bodies,
         private readonly SettingsReader $settings,
+        private readonly Jobs $jobs,
     ) {
         $this->index = new ItemIndex;
-        $this->indexer = new Indexer($reader, $this->index);
+        $this->indexer = new Indexer($bodies, $this->index);
         $this->suggestions = new SuggestionStore;
         $this->locator = new LinkLocator;
 
@@ -92,7 +100,8 @@ final class PostlinklyTeme implements HasEditorPanels, Plugin, PluginHasJobs
 
     /**
      * Keeps the site index in step with content. Each listener runs after
-     * the change is saved, as the person who made it.
+     * the change is saved, and does only quick bookkeeping: reading an
+     * article is queued, so the person saving never waits for it.
      *
      * @since 1.0.0
      *
@@ -100,15 +109,22 @@ final class PostlinklyTeme implements HasEditorPanels, Plugin, PluginHasJobs
      */
     public function register(Hooks $hooks): void
     {
-        $hooks->on(ContentPublished::class, fn (ContentPublished $hook) => $this->indexer->published($hook->item, $hook->actorId));
-        $hooks->on(ContentRestored::class, fn (ContentRestored $hook) => $this->indexer->published($hook->item, $hook->actorId));
+        $hooks->on(ContentPublished::class, fn (ContentPublished $hook) => $this->published($hook->item));
+        $hooks->on(ContentRestored::class, fn (ContentRestored $hook) => $this->published($hook->item));
         $hooks->on(ContentSaved::class, function (ContentSaved $hook): void {
-            $this->indexer->saved($hook->item, $hook->actorId);
-            $this->placeWaitingAgain($hook->item->id, $hook->actorId);
+            // A saved draft doesn't change what visitors read, so the index
+            // stays; only suggestions waiting on this draft need placing again.
+            if ($this->suggestions->hasWaiting($hook->item->id)) {
+                $this->jobs->queue(PlaceAgain::KEY, ['itemId' => $hook->item->id], null, new QueueOptions(10, self::uniqueKey('place', $hook->item->id)));
+            }
         });
         $hooks->on(ContentUnpublished::class, fn (ContentUnpublished $hook) => $this->indexer->withdraw($hook->item->id));
         $hooks->on(ContentTrashed::class, fn (ContentTrashed $hook) => $this->indexer->withdraw($hook->item->id));
-        $hooks->on(ContentVisibilityChanged::class, fn (ContentVisibilityChanged $hook) => $this->indexer->visibilityChanged($hook->item, $hook->to, $hook->actorId));
+        $hooks->on(ContentVisibilityChanged::class, function (ContentVisibilityChanged $hook): void {
+            if ($this->indexer->visibilityChanged($hook->item, $hook->to)) {
+                $this->queueRead($hook->item->id);
+            }
+        });
         $hooks->on(ContentDeleted::class, function (ContentDeleted $hook): void {
             $this->indexer->deleted($hook->id);
             $this->suggestions->forget($hook->id);
@@ -139,28 +155,39 @@ final class PostlinklyTeme implements HasEditorPanels, Plugin, PluginHasJobs
     public function jobs(): array
     {
         return [
-            'index-site' => new IndexSite($this->reader, $this->indexer, $this->index),
+            IndexSite::KEY => new IndexSite($this->reader, $this->indexer, $this->index, $this->jobs),
+            ReadItem::KEY => new ReadItem($this->indexer),
+            PlaceAgain::KEY => new PlaceAgain($this->reader, $this->suggestions, $this->locator),
             'find-links' => new FindLinks($this->reader, $this->index, new EngineFactory($this->index), $this->suggestions, $this->locator, $this->settings),
         ];
     }
 
     /**
-     * After a save, moves an article's waiting suggestions to the new
-     * revision, or drops the ones that can no longer be placed. Needs the
-     * person who saved, to read the draft as them.
+     * An item was published or restored: a target now, read in the
+     * background.
      */
-    private function placeWaitingAgain(string $itemId, ?string $personId): void
+    private function published(ItemRef $item): void
     {
-        if ($personId === null || ! $this->suggestions->hasWaiting($itemId)) {
-            return;
+        if ($this->indexer->published($item)) {
+            $this->queueRead($item->id);
         }
+    }
 
-        try {
-            $snapshot = $this->reader->draft($itemId, $personId);
-        } catch (ReadRefused) {
-            return;
-        }
+    /**
+     * Queues reading an item's published words. Saving several times in a
+     * burst keeps one waiting run, which reads the latest published text.
+     */
+    private function queueRead(string $itemId): void
+    {
+        $this->jobs->queue(ReadItem::KEY, ['itemId' => $itemId], null, new QueueOptions(30, self::uniqueKey('read', $itemId)));
+    }
 
-        $this->suggestions->placeAgain($itemId, $snapshot->revisionId, DocumentText::read($snapshot->body), $this->locator);
+    /**
+     * A job's unique key for one item. Teme allows only lower-case keys,
+     * and an item ID isn't promised to be lower case.
+     */
+    private static function uniqueKey(string $kind, string $itemId): string
+    {
+        return $kind.':'.strtolower($itemId);
     }
 }

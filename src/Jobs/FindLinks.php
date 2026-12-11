@@ -14,7 +14,6 @@ declare(strict_types=1);
 
 namespace Postlinkly\Teme\Jobs;
 
-use InvalidArgumentException;
 use Postlinkly\Post\PostModel;
 use Postlinkly\Teme\Document\DocumentText;
 use Postlinkly\Teme\Engine\EngineFactory;
@@ -23,7 +22,9 @@ use Postlinkly\Teme\PostlinklyTeme;
 use Postlinkly\Teme\Storage\ItemIndex;
 use Postlinkly\Teme\Storage\SuggestionStore;
 use Teme\Contracts\Content\ContentReader;
+use Teme\Contracts\Content\ReadRefused;
 use Teme\Contracts\Jobs\JobContext;
+use Teme\Contracts\Jobs\JobFailed;
 use Teme\Contracts\Jobs\JobHandler;
 use Teme\Contracts\Settings\SettingsReader;
 
@@ -59,12 +60,20 @@ final class FindLinks implements JobHandler
     {
         $itemId = $context->payload()['itemId'] ?? null;
 
+        // Neither failure below gets better on a retry, so both are permanent
+        // and the inbox doesn't offer one.
         if (! is_string($itemId) || $itemId === '') {
-            throw new InvalidArgumentException('Find links was started without an article.');
+            throw JobFailed::permanently('Find links was started without an article.');
         }
 
         $context->progress(0, 3, 'Reading the draft');
-        $snapshot = $this->reader->draft($itemId, $context->personId());
+
+        try {
+            $snapshot = $this->reader->draft($itemId, $context->personId());
+        } catch (ReadRefused $refused) {
+            throw JobFailed::permanently($refused->getMessage());
+        }
+
         $doc = DocumentText::read($snapshot->body);
         $item = $snapshot->item;
 
@@ -118,10 +127,11 @@ final class FindLinks implements JobHandler
         $this->suggestions->replace($itemId, $snapshot->revisionId, $rows);
 
         $count = count($rows);
-        $context->progress(3, 3, match ($count) {
-            0 => 'No new links found.',
-            1 => 'Found 1 link.',
-            default => 'Found '.$count.' links.',
+        $context->progress(3, 3, 'Done');
+        $context->summary(match ($count) {
+            0 => 'No new links found for “'.self::shorten($item->title, 80).'”.',
+            1 => 'Found 1 link for “'.self::shorten($item->title, 80).'”.',
+            default => 'Found '.$count.' links for “'.self::shorten($item->title, 80).'”.',
         });
     }
 

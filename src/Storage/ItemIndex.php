@@ -225,6 +225,16 @@ final class ItemIndex
     }
 
     /**
+     * How many link targets wait to be read.
+     *
+     * @since 1.0.0
+     */
+    public function staleCount(): int
+    {
+        return DB::table(self::TABLE)->where('public', true)->where('stale', true)->count();
+    }
+
+    /**
      * Every link target's item ID.
      *
      * @since 1.0.0

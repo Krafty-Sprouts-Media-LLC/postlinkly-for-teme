@@ -14,6 +14,8 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Postlinkly\Teme\Index\Indexer;
+use Postlinkly\Teme\Jobs\IndexSite;
 use Postlinkly\Teme\PostlinklyTeme;
 use Postlinkly\Teme\Storage\ItemIndex;
 use Postlinkly\Teme\Storage\StemFrequencies;
@@ -22,6 +24,7 @@ use Postlinkly\Teme\Tests\Support\Documents as D;
 use Postlinkly\Teme\Tests\Support\FakeContentReader;
 use Postlinkly\Teme\Tests\Support\FakeHooks;
 use Postlinkly\Teme\Tests\Support\FakeJobContext;
+use Postlinkly\Teme\Tests\Support\FakeJobs;
 use Postlinkly\Teme\Tests\Support\FakeSettingsReader;
 use Teme\Contracts\Content\ContentDeleted;
 use Teme\Contracts\Content\ContentPublished;
@@ -37,18 +40,21 @@ uses(DatabaseTestCase::class);
 const EDITOR = '01JD0000000000000000EDITOR';
 
 /**
- * The plugin, registered on a fake hook registry, over a fake site.
+ * The plugin, registered on a fake hook registry, over a fake site whose
+ * queue runs each job at once.
  *
- * @return array{0: FakeContentReader, 1: FakeHooks, 2: PostlinklyTeme}
+ * @return array{0: FakeContentReader, 1: FakeHooks, 2: PostlinklyTeme, 3: FakeJobs}
  */
 function site(): array
 {
     $reader = new FakeContentReader;
     $hooks = new FakeHooks;
-    $plugin = new PostlinklyTeme($reader, new FakeSettingsReader);
+    $jobs = new FakeJobs;
+    $plugin = new PostlinklyTeme($reader, $reader, new FakeSettingsReader, $jobs);
     $plugin->register($hooks);
+    $jobs->runWith($plugin->jobs());
 
-    return [$reader, $hooks, $plugin];
+    return [$reader, $hooks, $plugin, $jobs];
 }
 
 function published(ItemRef $item, ?string $actor = EDITOR): ContentPublished
@@ -108,8 +114,8 @@ it('listens to every content hook it declares', function (): void {
     ]);
 });
 
-it('indexes an item\'s words when a person publishes it', function (): void {
-    [$reader, $hooks] = site();
+it('indexes an item\'s published words in the background when it is published', function (): void {
+    [$reader, $hooks, , $jobs] = site();
     $item = $reader->put('ITEM0000000000000000000001', 'Peace Lily Care', D::doc(D::paragraph('Water the peace lily every week.')));
 
     $hooks->send(published($item));
@@ -119,7 +125,72 @@ it('indexes an item\'s words when a person publishes it', function (): void {
         ->and($row?->stale)->toBeFalse()
         ->and(json_decode((string) $row?->words, true))->not->toBeEmpty()
         ->and((new StemFrequencies('en'))->get_document_count())->toBe(1)
-        ->and(storedStems())->toBe(impliedStems());
+        ->and(storedStems())->toBe(impliedStems())
+        ->and($reader->bodiesRead)->toBe([$item->id])
+        ->and($reader->read)->toBe([]);
+
+    // Queued, debounced and kept to one waiting run per article.
+    expect($jobs->queued[0]['key'])->toBe('read-item')
+        ->and($jobs->queued[0]['payload'])->toBe(['itemId' => $item->id])
+        ->and($jobs->queued[0]['options']?->delaySeconds)->toBe(30)
+        ->and($jobs->queued[0]['options']?->uniqueKey)->toBe('read:'.strtolower($item->id));
+});
+
+it('reads a scheduled publication, which has no person, like any other', function (): void {
+    [$reader, $hooks] = site();
+    $item = $reader->put('ITEM0000000000000000000001', 'Peace Lily Care', D::doc(D::paragraph('Water the peace lily every week.')));
+
+    $hooks->send(published($item, actor: null));
+
+    expect((new ItemIndex)->find($item->id)?->stale)->toBeFalse()
+        ->and(storedStems())->not->toBe([]);
+});
+
+it('leaves the index alone when a draft of a published article is saved', function (): void {
+    [$reader, $hooks, , $jobs] = site();
+    $item = $reader->put('ITEM0000000000000000000001', 'Peace Lily Care', D::doc(D::paragraph('Water the peace lily every week.')));
+    $hooks->send(published($item));
+    $before = storedStems();
+
+    $reader->saveDraft($item->id, D::doc(D::paragraph('Completely different words about orchids.')));
+    $hooks->send(new ContentSaved($item, $reader->revision($item->id), false, EDITOR));
+
+    // Visitors still read the published text, so the target's words stay.
+    expect(storedStems())->toBe($before)
+        ->and($jobs->keys())->toBe(['read-item']);
+});
+
+it('records an item it may not read as read with no words, so it is not retried', function (): void {
+    [$reader, $hooks, $plugin] = site();
+    $item = $reader->put('ITEM0000000000000000000001', 'Peace Lily Care', D::doc(D::paragraph('Water the peace lily every week.')));
+    $hooks->send(published($item));
+
+    $reader->refuseBody($item->id);
+    $plugin->jobs()['index-site']->handle(new FakeJobContext(['action' => 'read-site']));
+
+    $row = (new ItemIndex)->find($item->id);
+    expect($row?->stale)->toBeFalse()
+        ->and(ItemIndex::words($row?->words))->toBe([])
+        ->and(storedStems())->toBe([]);
+});
+
+it('keeps reading the site in new runs until every article is read', function (): void {
+    [$reader, , , $jobs] = site();
+    foreach (['1', '2', '3'] as $n) {
+        $reader->put('ITEM000000000000000000000'.$n, 'Plant '.$n, D::doc(D::paragraph('Plant number '.$n.' needs water.')));
+    }
+
+    $index = new ItemIndex;
+    $job = new IndexSite($reader, new Indexer($reader, $index), $index, $jobs, most: 1);
+    $jobs->runWith(['index-site' => $job]);
+    $context = new FakeJobContext;
+    $job->handle($context);
+
+    // One read here, then two follow-up runs of one each, queued by the runs.
+    expect($index->staleCount())->toBe(0)
+        ->and($jobs->keys())->toBe(['index-site', 'index-site'])
+        ->and($jobs->queued[0]['options']?->uniqueKey)->toBe('index-site:continue')
+        ->and($context->summary)->toBe('Read 1 article; 2 still to read, continuing now.');
 });
 
 it('takes an item out of the targets when it is unpublished or trashed', function (string $how): void {
@@ -147,22 +218,6 @@ it('takes an item made private or protected out of the targets', function (strin
         ->and(storedStems())->toBe([]);
 })->with(['private', 'protected']);
 
-it('leaves a scheduled publication, which has no person, for the hourly job', function (): void {
-    [$reader, $hooks, $plugin] = site();
-    $item = $reader->put('ITEM0000000000000000000001', 'Peace Lily Care', D::doc(D::paragraph('Water the peace lily every week.')));
-
-    $hooks->send(published($item, actor: null));
-
-    expect((new ItemIndex)->find($item->id)?->stale)->toBeTrue()
-        ->and($reader->read)->toBe([]);
-
-    $plugin->jobs()['index-site']->handle(new FakeJobContext);
-
-    expect((new ItemIndex)->find($item->id)?->stale)->toBeFalse()
-        ->and(storedStems())->toBe(impliedStems())
-        ->and(storedStems())->not->toBe([]);
-});
-
 it('keeps the stem counts true through edits, and equal to a full re-read', function (): void {
     [$reader, $hooks, $plugin] = site();
     $a = $reader->put('ITEM0000000000000000000001', 'Peace Lily Care', D::doc(D::paragraph('Water the peace lily every week.')));
@@ -171,7 +226,7 @@ it('keeps the stem counts true through edits, and equal to a full re-read', func
     $hooks->send(published($b));
 
     $edited = $reader->put($a->id, $a->title, D::doc(D::paragraph('Mist the peace lily and repot it in spring.')));
-    $hooks->send(new ContentSaved($edited, 'rev', false, EDITOR));
+    $hooks->send(published($edited));
 
     $afterEdits = storedStems();
     expect($afterEdits)->toBe(impliedStems());
@@ -226,7 +281,7 @@ it('gives each item a stable integer key', function (): void {
     $hooks->send(published($item));
     $key = (new ItemIndex)->find($item->id)?->key;
 
-    $hooks->send(new ContentSaved($reader->put($item->id, $item->title, D::doc(D::paragraph('Changed words.'))), 'rev', false, EDITOR));
+    $hooks->send(published($reader->put($item->id, $item->title, D::doc(D::paragraph('Changed words.')))));
 
     expect((new ItemIndex)->find($item->id)?->key)->toBe($key)
         ->and((new ItemIndex)->itemIdFor((int) $key))->toBe($item->id);

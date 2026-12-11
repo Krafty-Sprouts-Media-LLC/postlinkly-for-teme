@@ -16,6 +16,8 @@ namespace Postlinkly\Teme\Tests\Support;
 
 use DateTimeImmutable;
 use Teme\Contracts\Content\ContentReader;
+use Teme\Contracts\Content\ItemBody;
+use Teme\Contracts\Content\ItemBodyReader;
 use Teme\Contracts\Content\ItemPage;
 use Teme\Contracts\Content\ItemQuery;
 use Teme\Contracts\Content\ItemRef;
@@ -26,15 +28,25 @@ use Teme\Contracts\Content\ReadRefused;
 
 /**
  * Holds items by ID. `published()` lists the published, public ones, as a
- * visitor would see them; `draft()` answers any item's snapshot unless its
- * reading has been refused.
+ * visitor would see them; `body()` answers a published, public item's text;
+ * `draft()` answers the working copy (a saved draft when there is one)
+ * unless its reading has been refused.
  *
  * @since 1.0.0
  */
-final class FakeContentReader implements ContentReader
+final class FakeContentReader implements ContentReader, ItemBodyReader
 {
-    /** @var array<string, ItemSnapshot> */
+    /** @var array<string, ItemSnapshot> The item as last published or put. */
     private array $items = [];
+
+    /** @var array<string, ItemSnapshot> Drafts saved over a published item. */
+    private array $drafts = [];
+
+    /** @var array<string, true> Items whose published text body() refuses. */
+    private array $bodyRefused = [];
+
+    /** @var list<string> Item IDs read through body(), in order. */
+    public array $bodiesRead = [];
 
     /** @var array<string, string> Visibility by item ID. */
     private array $visibility = [];
@@ -63,8 +75,35 @@ final class FakeContentReader implements ContentReader
 
         $this->items[$id] = new ItemSnapshot($ref, 'rev'.(++$this->revisions), strtolower($id), $body, [], [], [], []);
         $this->visibility[$id] = $visibility;
+        unset($this->drafts[$id]);
 
         return $ref;
+    }
+
+    /**
+     * Saves a draft over an item without publishing it: `draft()` answers
+     * it, while `body()` keeps answering the published text.
+     *
+     * @since 1.0.0
+     *
+     * @param  array<string, mixed>  $body  The draft's Tiptap document.
+     */
+    public function saveDraft(string $id, array $body): ItemRef
+    {
+        $item = $this->items[$id]->item;
+        $this->drafts[$id] = new ItemSnapshot($item, 'rev'.(++$this->revisions), strtolower($id), $body, [], [], [], []);
+
+        return $item;
+    }
+
+    /**
+     * Makes body() refuse this item, as for one too large to read.
+     *
+     * @since 1.0.0
+     */
+    public function refuseBody(string $id): void
+    {
+        $this->bodyRefused[$id] = true;
     }
 
     /**
@@ -84,7 +123,7 @@ final class FakeContentReader implements ContentReader
      */
     public function revision(string $id): string
     {
-        return $this->items[$id]->revisionId;
+        return ($this->drafts[$id] ?? $this->items[$id])->revisionId;
     }
 
     /**
@@ -94,7 +133,7 @@ final class FakeContentReader implements ContentReader
      */
     public function remove(string $id): void
     {
-        unset($this->items[$id], $this->visibility[$id]);
+        unset($this->items[$id], $this->visibility[$id], $this->drafts[$id]);
     }
 
     /**
@@ -134,7 +173,26 @@ final class FakeContentReader implements ContentReader
 
         $this->read[] = $itemId;
 
-        return $this->items[$itemId];
+        return $this->drafts[$itemId] ?? $this->items[$itemId];
+    }
+
+    /**
+     * @since 1.0.0
+     */
+    public function body(string $itemId): ItemBody
+    {
+        $snapshot = $this->items[$itemId] ?? null;
+
+        if ($snapshot === null
+            || $snapshot->item->status !== 'published'
+            || $this->visibility[$itemId] !== 'public'
+            || isset($this->bodyRefused[$itemId])) {
+            throw new ReadRefused('That item isn’t published and public.');
+        }
+
+        $this->bodiesRead[] = $itemId;
+
+        return new ItemBody($snapshot->item, $snapshot->revisionId, $snapshot->body, []);
     }
 
     /**

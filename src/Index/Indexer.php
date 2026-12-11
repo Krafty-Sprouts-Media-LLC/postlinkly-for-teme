@@ -3,7 +3,7 @@
  * Filename: Indexer.php
  * Author: Krafty Sprouts Media, LLC
  * Description: Keeps the site index and its stem counts in step with what
- *              happens to content: published, saved, withdrawn, deleted.
+ *              happens to content: published, withdrawn, deleted.
  *
  * @package Postlinkly
  *
@@ -21,7 +21,7 @@ use Postlinkly\Teme\Storage\StemFrequencies;
 use Postlinkly\Text\IgnoreWords;
 use Postlinkly\Text\StemmerLoader;
 use Postlinkly\Text\WordTokenizer;
-use Teme\Contracts\Content\ContentReader;
+use Teme\Contracts\Content\ItemBodyReader;
 use Teme\Contracts\Content\ItemRef;
 use Teme\Contracts\Content\ReadRefused;
 
@@ -33,10 +33,14 @@ use Teme\Contracts\Content\ReadRefused;
  * words or language goes through {@see sync()}, which applies the
  * difference.
  *
- * Only `ContentPublished` (with a live address) and the hourly job's walk
- * of `published()` make an item a target. `ContentSaved` can't: the item it
- * carries doesn't say whether the item is password-protected, and
- * `published()` is the authority on what a visitor can open.
+ * A target's words come from its published revision, the text a visitor
+ * reads, through {@see ItemBodyReader}. That needs no person, so a scheduled
+ * publication is read like any other, and saving a draft never changes the
+ * index: the published words only change when the item is published again.
+ *
+ * Only `ContentPublished` (with a live address) and the hourly job's walk of
+ * `published()` make an item a target. Hooks only mark a target for reading;
+ * the `read-item` job reads it outside the request that changed it.
  *
  * @since 1.0.0
  */
@@ -49,25 +53,28 @@ final class Indexer
      * @since 1.0.0
      */
     public function __construct(
-        private readonly ContentReader $reader,
+        private readonly ItemBodyReader $bodies,
         private readonly ItemIndex $index,
     ) {}
 
     /**
-     * An item was published, or published again with a new revision.
+     * An item was published, or published again with a new revision. Answers
+     * whether it is a target whose words now need reading.
      *
      * @since 1.0.0
      */
-    public function published(ItemRef $item, ?string $personId): void
+    public function published(ItemRef $item): bool
     {
         if ($item->status !== 'published' || $item->url === null) {
             $this->withdraw($item->id);
 
-            return;
+            return false;
         }
 
         $this->listed($item);
-        $this->readOrMark($item->id, $personId);
+        $this->index->markStale($item->id);
+
+        return true;
     }
 
     /**
@@ -86,37 +93,22 @@ final class Indexer
     }
 
     /**
-     * An item's draft was saved. Only a target's words matter, so nothing
-     * else is read.
+     * An item's visibility changed. Answers whether it is a target whose
+     * words now need reading.
      *
      * @since 1.0.0
      */
-    public function saved(ItemRef $item, ?string $personId): void
-    {
-        $row = $this->index->find($item->id);
-
-        if ($row === null || ! $row->public) {
-            return;
-        }
-
-        $this->readOrMark($item->id, $personId);
-    }
-
-    /**
-     * An item's visibility changed.
-     *
-     * @since 1.0.0
-     */
-    public function visibilityChanged(ItemRef $item, string $to, ?string $personId): void
+    public function visibilityChanged(ItemRef $item, string $to): bool
     {
         if ($to === 'public') {
-            $this->published($item, $personId);
-
-            return;
+            return $this->published($item);
         }
 
-        // Private, protected, or a visibility a later Teme adds: not a target.
+        // Private, protected, or a visibility a later Teme adds: anything but
+        // public is deliberately not a target, since a visitor can't open it.
         $this->withdraw($item->id);
+
+        return false;
     }
 
     /**
@@ -148,47 +140,43 @@ final class Indexer
     }
 
     /**
-     * Reads an item's working revision as this person and records its words.
+     * Reads an item's published revision and records its words. Answers the
+     * item when it was read, or null when Teme refused.
+     *
+     * A refusal means the item isn't published and public any more, or is
+     * too large to read in one piece. Its old words stop counting and it is
+     * recorded as read with none, so it isn't asked for again every hour;
+     * whether it is a target is still the hourly listing's call.
      *
      * @since 1.0.0
-     *
-     * @throws ReadRefused when the person may not edit the item.
      */
-    public function read(string $itemId, string $personId): void
+    public function read(string $itemId): ?ItemRef
     {
-        $snapshot = $this->reader->draft($itemId, $personId);
         $before = $this->index->find($itemId);
-        $row = $this->index->touch($snapshot->item);
 
-        $language = $snapshot->item->language;
+        try {
+            $body = $this->bodies->body($itemId);
+        } catch (ReadRefused) {
+            if ($before !== null) {
+                $this->sync($before, $before->public, [], $before->language);
+                $this->index->record($itemId, (string) $before->revision_id, []);
+            }
+
+            return null;
+        }
+
+        $row = $this->index->touch($body->item);
+        $language = $body->item->language;
         $words = CandidateWordMapBuilder::build(
-            $snapshot->item->title,
-            DocumentText::read($snapshot->body)->fullText,
+            $body->item->title,
+            DocumentText::read($body->document)->fullText,
             $this->tokenizer($language),
         );
 
         $this->sync($before, $row->public, $words, $language);
-        $this->index->record($itemId, $snapshot->revisionId, $words);
-    }
+        $this->index->record($itemId, $body->revisionId, $words);
 
-    /**
-     * Reads the item now when a person is behind the change, or leaves it
-     * for the hourly job when nobody is, as for a scheduled publication
-     * (FINDINGS W3), or when this person may not read it.
-     */
-    private function readOrMark(string $itemId, ?string $personId): void
-    {
-        if ($personId === null) {
-            $this->index->markStale($itemId);
-
-            return;
-        }
-
-        try {
-            $this->read($itemId, $personId);
-        } catch (ReadRefused) {
-            $this->index->markStale($itemId);
-        }
+        return $body->item;
     }
 
     /**
