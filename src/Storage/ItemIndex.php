@@ -243,6 +243,24 @@ final class ItemIndex
     }
 
     /**
+     * Across every language, how many link targets there are and how many of
+     * them wait to be read.
+     *
+     * @since 1.0.0
+     *
+     * @return array{targets: int, waiting: int}
+     */
+    public function countsAll(): array
+    {
+        $row = DB::table(self::TABLE)->where('public', true)
+            ->selectRaw('count(*) as targets')
+            ->selectRaw('count(*) filter (where stale) as waiting')
+            ->first();
+
+        return ['targets' => (int) ($row->targets ?? 0), 'waiting' => (int) ($row->waiting ?? 0)];
+    }
+
+    /**
      * How many link targets wait to be read.
      *
      * @since 1.0.0

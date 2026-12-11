@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace Postlinkly\Teme;
 
 use Postlinkly\Extension\Filters;
+use Postlinkly\Teme\Admin\LinksArea;
 use Postlinkly\Teme\Engine\EngineFactory;
 use Postlinkly\Teme\Engine\SettingsFilters;
 use Postlinkly\Teme\Index\Indexer;
@@ -26,6 +27,8 @@ use Postlinkly\Teme\Links\LinkLocator;
 use Postlinkly\Teme\Panels\LinksPanel;
 use Postlinkly\Teme\Storage\ItemIndex;
 use Postlinkly\Teme\Storage\SuggestionStore;
+use Teme\Contracts\Admin\HasPluginArea;
+use Teme\Contracts\Admin\PluginArea;
 use Teme\Contracts\Content\ContentDeleted;
 use Teme\Contracts\Content\ContentPublished;
 use Teme\Contracts\Content\ContentReader;
@@ -56,7 +59,7 @@ use Teme\Contracts\Settings\SettingsReader;
  *
  * @since 1.0.0
  */
-final class PostlinklyTeme implements HasEditorPanels, Plugin, PluginHasJobs
+final class PostlinklyTeme implements HasEditorPanels, HasPluginArea, Plugin, PluginHasJobs
 {
     /**
      * The plugin's settings group, as Teme names it: `plugin.` and the code.
@@ -143,6 +146,16 @@ final class PostlinklyTeme implements HasEditorPanels, Plugin, PluginHasJobs
         return [
             LinksPanel::ID => new LinksPanel($this->suggestions, $this->index, $this->settings),
         ];
+    }
+
+    /**
+     * Returns the plugin's card under Tools: how far the site has been read.
+     *
+     * @since 1.0.0
+     */
+    public function pluginArea(): PluginArea
+    {
+        return new LinksArea($this->index, $this->suggestions);
     }
 
     /**

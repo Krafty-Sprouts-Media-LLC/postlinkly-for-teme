@@ -29,7 +29,7 @@
         {"key": "find-links", "label": "Find link suggestions", "tries": 1}
     ],
     "schedules": [
-        {"job": "index-site", "every": "hour"}
+        {"job": "index-site", "every": "hour", "enabledBy": "keep_up_to_date", "everyFrom": "check_every"}
     ],
     "owns": {
         "tables": ["postlinkly_items", "postlinkly_stems", "postlinkly_suggestions"]
@@ -81,8 +81,56 @@
                 "label": "Words to ignore",
                 "description": "Words that should never count as a reason to link, one per line. Common words like \"the\" are already ignored in each language.",
                 "default": ""
+            },
+            {
+                "key": "keep_up_to_date",
+                "type": "boolean",
+                "label": "Check the whole site regularly",
+                "description": "Publishing an article already updates it. This also catches changes made while Postlinkly was off, such as an import.",
+                "default": true
+            },
+            {
+                "key": "check_every",
+                "type": "select",
+                "label": "How often to check",
+                "description": "How often the whole site is checked for changes publishing didn't report.",
+                "default": "hour",
+                "options": {
+                    "hour": "Every hour",
+                    "six-hours": "Every six hours",
+                    "day": "Once a day"
+                }
             }
         ],
+        "permissions": [
+            {"id": "manage", "label": "See and refresh link suggestions", "description": "See how far Postlinkly has read the site, and read it again.", "roles": ["editor"]}
+        ],
+        "area": {
+            "label": "Link suggestions",
+            "description": "How far Postlinkly has read your site, and its settings.",
+            "permission": "manage",
+            "menu": "tools",
+            "icon": "link",
+            "pages": [
+                {
+                    "id": "overview",
+                    "label": "Overview",
+                    "blocks": [
+                        {
+                            "type": "figures",
+                            "id": "site",
+                            "items": [
+                                {"id": "targets", "label": "Articles it can link to", "format": "number"},
+                                {"id": "read", "label": "Articles read", "format": "number"},
+                                {"id": "waiting", "label": "Still to read", "format": "number"},
+                                {"id": "used", "label": "Suggested links used", "format": "number"}
+                            ]
+                        },
+                        {"type": "actions", "id": "buttons", "actions": ["read-site"]}
+                    ]
+                }
+            ]
+        },
         "actions": [
             {"id": "read-site", "label": "Read the whole site again", "description": "Re-reads every published article for link suggestions. Use it after a large import.", "job": "index-site"}
         ]

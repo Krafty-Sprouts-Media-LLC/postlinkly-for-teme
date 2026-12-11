@@ -121,6 +121,16 @@ final class SuggestionStore
     }
 
     /**
+     * How many suggestions people have used, across the site.
+     *
+     * @since 1.0.0
+     */
+    public function usedCount(): int
+    {
+        return DB::table(self::TABLE)->where('settled', 'used')->count();
+    }
+
+    /**
      * Records that the person used or discarded a suggestion.
      *
      * @since 1.0.0
