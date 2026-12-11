@@ -101,11 +101,19 @@ first listed. "Unverified" means not yet reproduced on the dev site (plan Task
   needs a person and isn't what visitors read. Filed as
   temecms/teme#1153. Link keywords wait for it.
 
-### W7. A figures block can't say it isn't about a period
-- **Seen (unverified until the Tools card is agreed to on balafama):** the
-  admin-area guide says a page with figures shows the period menu. The Tools
-  card's figures (articles read, waiting) describe the site now, so a period
-  menu there would mislead. To check live, then file if it shows.
+### W7. A figures block can't say it isn't about a period (temecms/teme#1156)
+- **Seen on balafama (Teme 1.23.0):** the Tools card's figures (articles
+  read, waiting) describe the site now, but the page shows "Last 30 days"
+  and a date range with a comparison above them, and changing the period
+  changes nothing.
+- **Does until fixed:** nothing; the figures ignore the period.
+
+### W8. Editor panel suggestions can only be used one at a time (temecms/teme#1157)
+- **Expected:** select all, use or discard the selected suggestions, and a
+  clear result after a bulk use. The owner's first test asked for this.
+- **Does until fixed:** nothing the plugin can do: core draws the panel's
+  suggestions. The design in `workshop/Demo/postlinkly/` shows what it
+  should look like.
 
 ### W6. The editor's link placement has no tests (G10, #541)
 - **Did instead:** plan Task 8 checks it by hand in the dev site's editor.
