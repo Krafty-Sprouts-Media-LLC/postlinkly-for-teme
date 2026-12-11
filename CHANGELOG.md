@@ -2,6 +2,36 @@
 
 All notable changes to Postlinkly for Teme. Versions follow semantic versioning.
 
+## 1.2.0 (2026-12-12)
+
+The site's internal links, as the WordPress plugin shows them: what links
+where, what is orphaned, what is broken.
+
+### Added
+
+- Postlinkly records the links in every published article while it scans
+  it: to other articles, and to other sites.
+- **Postlinkly** in the Content menu:
+  - **Overview**: internal links, orphaned posts, broken links and links per
+    post, a chart of internal links over time, and **Scan the whole site**.
+  - **Link report**: each post's links in, links out and links to other
+    sites, most linked first; open a post to see each link and its words.
+  - **Orphaned posts**: published posts no other post links to.
+  - **Broken links**: links readers can't open, each with why.
+  - **Settings**.
+- In the Posts and Pages lists: **Links in**, **Links out** and **Link
+  health** (Linked, Orphaned, Not scanned yet, Not included), a **Link
+  health** filter, and **Suggest links** and **Scan for links** actions.
+- Each suggestion in the editor says how strong a match it is: Strong, Good
+  or Fair.
+
+### Changed
+
+- The editor panel's button is **Load suggestions**, and the panel says what
+  it does and what it leaves out, in place of the reading figures.
+- "Read" is now "Scan" throughout, and the Tools card with reading figures
+  is replaced by Postlinkly's own pages.
+
 ## 1.1.0 (2026-12-11)
 
 Brought up to date with what Teme offers plugins since 1.11, after the first

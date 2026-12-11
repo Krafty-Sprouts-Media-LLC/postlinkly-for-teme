@@ -21,6 +21,7 @@ namespace Postlinkly\Teme\Tests\Support;
  * A paragraph part is one of:
  * - a string: plain text;
  * - `['link' => text, 'to' => itemId]`: text linked to another item;
+ * - `['link' => text, 'href' => address]`: text linked to an address;
  * - `['text' => text, 'mark' => 'bold'|'italic'|'code']`: marked text;
  * - `['break' => true]`: a line break.
  *
@@ -114,7 +115,9 @@ final class Documents
         }
 
         if (isset($part['link'])) {
-            return ['type' => 'text', 'text' => $part['link'], 'marks' => [['type' => 'link', 'attrs' => ['href' => 'teme:content/'.$part['to']]]]];
+            $href = isset($part['href']) ? (string) $part['href'] : 'teme:content/'.$part['to'];
+
+            return ['type' => 'text', 'text' => $part['link'], 'marks' => [['type' => 'link', 'attrs' => ['href' => $href]]]];
         }
 
         return ['type' => 'text', 'text' => $part['text'], 'marks' => [['type' => $part['mark']]]];

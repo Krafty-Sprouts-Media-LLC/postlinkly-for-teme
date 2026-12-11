@@ -19,6 +19,7 @@ use Postlinkly\Teme\Document\DocumentText;
 use Postlinkly\Teme\Engine\EngineFactory;
 use Postlinkly\Teme\Index\Indexer;
 use Postlinkly\Teme\Storage\ItemIndex;
+use Postlinkly\Teme\Storage\LinkStore;
 use Postlinkly\Teme\Tests\Support\DatabaseTestCase;
 use Postlinkly\Teme\Tests\Support\Documents as D;
 use Postlinkly\Teme\Tests\Support\FakeContentReader;
@@ -38,7 +39,7 @@ function suggestFor(string $draftText, array $published, string $language = 'en'
 {
     $reader = new FakeContentReader;
     $index = new ItemIndex;
-    $indexer = new Indexer($reader, $index);
+    $indexer = new Indexer($reader, $index, new LinkStore);
 
     foreach ($published as $id => $item) {
         $ref = $reader->put($id, $item[0], D::doc(D::paragraph($item[1])), language: $item[2] ?? 'en');
@@ -79,7 +80,7 @@ it('never suggests an article in another language', function (): void {
 it('never suggests the article to itself', function (): void {
     $reader = new FakeContentReader;
     $index = new ItemIndex;
-    $indexer = new Indexer($reader, $index);
+    $indexer = new Indexer($reader, $index, new LinkStore);
     $self = $reader->put('ITEM0000000000000000000001', 'Peace Lily Care', D::doc(D::paragraph('Water a peace lily weekly.')));
     $indexer->published($self, WRITER);
 

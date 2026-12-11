@@ -20,7 +20,6 @@ use Postlinkly\Teme\Storage\ItemIndex;
 use Postlinkly\Teme\Storage\SuggestionStore;
 use Teme\Contracts\Editor\EditorPanel;
 use Teme\Contracts\Editor\EditorPanelContext;
-use Teme\Contracts\Editor\PanelRow;
 use Teme\Contracts\Editor\PanelView;
 use Teme\Contracts\Editor\SuggestedChange;
 use Teme\Contracts\Editor\Suggestion;
@@ -29,7 +28,7 @@ use Teme\Contracts\Settings\SettingsReader;
 /**
  * Teme asks `view()` each time the panel opens and every five seconds while a
  * job runs, and it must answer within 250 ms. So it reads only the plugin's
- * own tables, in four small queries, and the plugin's settings.
+ * own tables, in three small queries, and the plugin's settings.
  *
  * A suggestion whose target stopped being public is hidden. Teme would
  * refuse it anyway, and record the refusal against the plugin.
@@ -61,6 +60,7 @@ final class LinksPanel implements EditorPanel
     /**
      * @since 1.0.0
      * @since 1.1.0 Adds rows about the site's reading and the article, and the action's saved values.
+     * @since 1.2.0 Says what Postlinkly does and what it leaves out, in place of the rows.
      */
     public function view(EditorPanelContext $context): PanelView
     {
@@ -74,25 +74,26 @@ final class LinksPanel implements EditorPanel
             }
         }
 
-        $counts = $this->index->countsIn($context->language);
         $count = count($shown);
 
         [$status, $tone] = match (true) {
-            $count > 0 => [$count === 1 ? '1 link suggestion' : $count.' link suggestions', 'info'],
-            $counts['targets'] === 0 => ['Postlinkly is still reading your site. Try again in a few minutes.', 'neutral'],
-            default => ['No suggestions yet. Press Find links.', 'neutral'],
+            $count > 0 => [
+                ($count === 1 ? '1 suggestion. ' : $count.' suggestions. ')
+                .'Posts this article already links to are left out. Links never go inside a heading or an existing link.',
+                'info',
+            ],
+            ! $this->index->hasPublicIn($context->language) => ['Postlinkly is still scanning your site. Try again in a few minutes.', 'neutral'],
+            default => ['Postlinkly reads this article and proposes links to your other posts, in your own sentences. It never adds a link you haven’t approved.', 'neutral'],
         };
 
         return new PanelView(
             $status,
             $tone,
             $shown,
-            $this->rows($context->itemId, $counts),
             saved: [
                 'most' => $this->setting('max_suggestions', 1, 20),
                 'skip' => $this->setting('skip_paragraphs', 0, 10),
             ],
-            rowsHeading: 'About these links',
         );
     }
 
@@ -105,34 +106,6 @@ final class LinksPanel implements EditorPanel
     public function settled(string $suggestionId, bool $used, EditorPanelContext $context): void
     {
         $this->suggestions->settle($context->itemId, $suggestionId, $used);
-    }
-
-    /**
-     * What the panel knows about the article and the site, as label and
-     * value lines.
-     *
-     * @param  array{targets: int, waiting: int}  $counts
-     *
-     * @return list<PanelRow>
-     */
-    private function rows(string $itemId, array $counts): array
-    {
-        $history = $this->suggestions->history($itemId);
-        $rows = [new PanelRow('Articles it can link to', number_format($counts['targets']))];
-
-        $rows[] = $counts['waiting'] > 0
-            ? new PanelRow('Still reading', number_format($counts['waiting']).' articles', 'warn')
-            : new PanelRow('Site reading', 'Up to date', 'ok');
-
-        if ($history->lastFound !== null) {
-            $rows[] = new PanelRow('Last looked for links', $history->lastFound);
-        }
-
-        if ($history->used + $history->discarded > 0) {
-            $rows[] = new PanelRow('Your choices here', $history->used.' used, '.$history->discarded.' discarded');
-        }
-
-        return $rows;
     }
 
     /**

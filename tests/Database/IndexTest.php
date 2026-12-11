@@ -18,6 +18,7 @@ use Postlinkly\Teme\Index\Indexer;
 use Postlinkly\Teme\Jobs\IndexSite;
 use Postlinkly\Teme\PostlinklyTeme;
 use Postlinkly\Teme\Storage\ItemIndex;
+use Postlinkly\Teme\Storage\LinkStore;
 use Postlinkly\Teme\Storage\StemFrequencies;
 use Postlinkly\Teme\Tests\Support\DatabaseTestCase;
 use Postlinkly\Teme\Tests\Support\Documents as D;
@@ -181,7 +182,8 @@ it('keeps reading the site in new runs until every article is read', function ()
     }
 
     $index = new ItemIndex;
-    $job = new IndexSite($reader, new Indexer($reader, $index), $index, $jobs, most: 1);
+    $links = new LinkStore;
+    $job = new IndexSite($reader, new Indexer($reader, $index, $links), $index, $jobs, $links, most: 1);
     $jobs->runWith(['index-site' => $job]);
     $context = new FakeJobContext;
     $job->handle($context);
@@ -190,7 +192,7 @@ it('keeps reading the site in new runs until every article is read', function ()
     expect($index->staleCount())->toBe(0)
         ->and($jobs->keys())->toBe(['index-site', 'index-site'])
         ->and($jobs->queued[0]['options']?->uniqueKey)->toBe('index-site:continue')
-        ->and($context->summary)->toBe('Read 1 article; 2 still to read, continuing now.');
+        ->and($context->summary)->toBe('Scanned 1 article; 2 still to scan, continuing now.');
 });
 
 it('takes an item out of the targets when it is unpublished or trashed', function (string $how): void {

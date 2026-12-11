@@ -54,17 +54,34 @@ it('keeps each item\'s filter state in step with its flags', function (): void {
     expect(DB::table('postlinkly_items')->where('item_id', LIST_HIDE)->value('state'))->toBe('read');
 });
 
-it('shows a badge for each item the index holds, and none for the others', function (): void {
+it('shows each post\'s links in, links out and link health', function (): void {
     listedItems();
+    DB::table('postlinkly_items')->where('item_id', LIST_READ)->update(['links_in' => 3, 'links_out' => 2]);
     $reader = new FakeContentReader;
     $plugin = new PostlinklyTeme($reader, $reader, new FakeSettingsReader, new FakeJobs);
 
-    $rows = array_map(static fn (string $id): ListRow => new ListRow($id, 'published', 'en', '2026-12-11 12:00:00'), [LIST_READ, LIST_WAIT, LIST_HIDE, LIST_NONE]);
-    $cells = $plugin->listColumns()['link-index']->cells(new ListRows('post', $rows));
+    $rows = array_map(
+        static fn (array $r): ListRow => new ListRow($r[0], $r[1], 'en', '2026-12-11 12:00:00'),
+        [[LIST_READ, 'published'], [LIST_WAIT, 'published'], [LIST_HIDE, 'published'], [LIST_NONE, 'draft']],
+    );
+    $columns = $plugin->listColumns();
+    $value = static fn (string $id): array => array_map(static fn ($cell) => $cell->value, $columns[$id]->cells(new ListRows('post', $rows)));
 
-    expect(array_map(static fn ($cell) => $cell->value, $cells))->toBe([
-        LIST_READ => 'Read', LIST_WAIT => 'Waiting', LIST_HIDE => 'Not a target',
-    ]);
+    expect($value('links-in'))->toBe([LIST_READ => 3])
+        ->and($value('links-out'))->toBe([LIST_READ => 2])
+        ->and($value('link-health'))->toBe([
+            LIST_READ => 'Linked', LIST_WAIT => 'Not scanned yet', LIST_HIDE => 'Not included', LIST_NONE => 'Not included',
+        ]);
+});
+
+it('marks a scanned post nothing links to as orphaned, for the filter', function (): void {
+    listedItems();
+
+    expect(DB::table('postlinkly_items')->where('item_id', LIST_READ)->value('link_health'))->toBe('orphaned');
+
+    DB::table('postlinkly_items')->where('item_id', LIST_READ)->update(['links_in' => 1]);
+
+    expect(DB::table('postlinkly_items')->where('item_id', LIST_READ)->value('link_health'))->toBe('linked');
 });
 
 it('reads the chosen articles again, and drops one that is no longer public', function (): void {
@@ -80,7 +97,7 @@ it('reads the chosen articles again, and drops one that is no longer public', fu
     expect($index->find(LIST_READ)?->public)->toBeTrue()
         ->and($index->find(LIST_READ)?->stale)->toBeFalse()
         ->and($index->find(LIST_HIDE)?->public ?? false)->toBeFalse()
-        ->and($context->summary)->toBe('Read 1 article; 1 not published and public, so not linked to.');
+        ->and($context->summary)->toBe('Scanned 1 article; 1 isn’t published and public, so it was left out.');
 });
 
 it('fails for good when no articles were chosen', function (): void {

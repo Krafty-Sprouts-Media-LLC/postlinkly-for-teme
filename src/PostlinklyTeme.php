@@ -24,10 +24,12 @@ use Postlinkly\Teme\Jobs\IndexSite;
 use Postlinkly\Teme\Jobs\PlaceAgain;
 use Postlinkly\Teme\Jobs\ReadItem;
 use Postlinkly\Teme\Jobs\ReadItems;
+use Postlinkly\Teme\Jobs\SuggestLinks;
 use Postlinkly\Teme\Links\LinkLocator;
-use Postlinkly\Teme\Lists\LinkIndexColumn;
+use Postlinkly\Teme\Lists\LinkProfileColumn;
 use Postlinkly\Teme\Panels\LinksPanel;
 use Postlinkly\Teme\Storage\ItemIndex;
+use Postlinkly\Teme\Storage\LinkStore;
 use Postlinkly\Teme\Storage\SuggestionStore;
 use Teme\Contracts\Admin\HasPluginArea;
 use Teme\Contracts\Admin\PluginArea;
@@ -80,6 +82,8 @@ final class PostlinklyTeme implements HasEditorPanels, HasListColumns, HasPlugin
 
     private readonly LinkLocator $locator;
 
+    private readonly LinkStore $links;
+
     /**
      * Builds the plugin's parts, and routes the core engine's named filters
      * to the plugin's settings before anything can run one.
@@ -99,7 +103,8 @@ final class PostlinklyTeme implements HasEditorPanels, HasListColumns, HasPlugin
         private readonly Jobs $jobs,
     ) {
         $this->index = new ItemIndex;
-        $this->indexer = new Indexer($bodies, $this->index);
+        $this->links = new LinkStore;
+        $this->indexer = new Indexer($bodies, $this->index, $this->links);
         $this->suggestions = new SuggestionStore;
         $this->locator = new LinkLocator;
 
@@ -159,22 +164,28 @@ final class PostlinklyTeme implements HasEditorPanels, HasListColumns, HasPlugin
      * declares.
      *
      * @since 1.1.0
+     * @since 1.2.0 Links in, links out and link health, in place of the reading state.
      *
      * @return array<string, ListColumn>
      */
     public function listColumns(): array
     {
-        return [LinkIndexColumn::ID => new LinkIndexColumn($this->index)];
+        return [
+            LinkProfileColumn::IN => new LinkProfileColumn($this->index, LinkProfileColumn::IN),
+            LinkProfileColumn::OUT => new LinkProfileColumn($this->index, LinkProfileColumn::OUT),
+            LinkProfileColumn::HEALTH => new LinkProfileColumn($this->index, LinkProfileColumn::HEALTH),
+        ];
     }
 
     /**
-     * Returns the plugin's card under Tools: how far the site has been read.
+     * Returns Postlinkly's own pages: the site's internal links.
      *
      * @since 1.1.0
+     * @since 1.2.0 The overview, link report, orphaned posts and broken links.
      */
     public function pluginArea(): PluginArea
     {
-        return new LinksArea($this->index, $this->suggestions);
+        return new LinksArea($this->links);
     }
 
     /**
@@ -182,17 +193,21 @@ final class PostlinklyTeme implements HasEditorPanels, HasListColumns, HasPlugin
      *
      * @since 1.0.0
      * @since 1.1.0 Added read-item, place-again and read-items.
+     * @since 1.2.0 Added suggest-links.
      *
      * @return array<string, JobHandler>
      */
     public function jobs(): array
     {
+        $finder = new FindLinks($this->reader, $this->index, new EngineFactory($this->index), $this->suggestions, $this->locator, $this->settings);
+
         return [
-            IndexSite::KEY => new IndexSite($this->reader, $this->indexer, $this->index, $this->jobs),
+            IndexSite::KEY => new IndexSite($this->reader, $this->indexer, $this->index, $this->jobs, $this->links),
             ReadItem::KEY => new ReadItem($this->indexer),
             ReadItems::KEY => new ReadItems($this->indexer),
             PlaceAgain::KEY => new PlaceAgain($this->reader, $this->suggestions, $this->locator),
-            'find-links' => new FindLinks($this->reader, $this->index, new EngineFactory($this->index), $this->suggestions, $this->locator, $this->settings),
+            SuggestLinks::KEY => new SuggestLinks($finder),
+            'find-links' => $finder,
         ];
     }
 

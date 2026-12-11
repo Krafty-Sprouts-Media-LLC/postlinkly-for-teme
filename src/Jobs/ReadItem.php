@@ -56,7 +56,7 @@ final class ReadItem implements JobHandler
         $item = $this->indexer->read($itemId);
 
         $context->summary($item === null
-            ? 'That article isn’t published and public any more, so it isn’t a link target.'
-            : 'Read “'.mb_substr($item->title, 0, 120).'” for link suggestions.');
+            ? 'That article isn’t published and public any more, so its links aren’t counted.'
+            : 'Scanned “'.mb_substr($item->title, 0, 120).'” for links.');
     }
 }

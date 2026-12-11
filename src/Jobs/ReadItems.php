@@ -57,7 +57,7 @@ final class ReadItems implements JobHandler
         $targets = 0;
 
         foreach ($ids as $done => $itemId) {
-            $context->progress($done, $total, 'Reading articles');
+            $context->progress($done, $total, 'Scanning articles');
 
             if ($this->indexer->refresh($itemId) !== null) {
                 $targets++;
@@ -67,8 +67,12 @@ final class ReadItems implements JobHandler
         $context->progress($total, $total, 'Done');
         $others = $total - $targets;
         $context->summary(
-            ($targets === 1 ? 'Read 1 article' : 'Read '.$targets.' articles')
-            .($others > 0 ? '; '.$others.' not published and public, so not linked to.' : '.')
+            ($targets === 1 ? 'Scanned 1 article' : 'Scanned '.$targets.' articles')
+            .match (true) {
+                $others === 1 => '; 1 isn’t published and public, so it was left out.',
+                $others > 1 => '; '.$others.' aren’t published and public, so they were left out.',
+                default => '.',
+            }
         );
     }
 }

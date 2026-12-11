@@ -16,6 +16,7 @@ namespace Postlinkly\Teme\Jobs;
 
 use Postlinkly\Teme\Index\Indexer;
 use Postlinkly\Teme\Storage\ItemIndex;
+use Postlinkly\Teme\Storage\LinkStore;
 use Teme\Contracts\Content\ContentReader;
 use Teme\Contracts\Content\ItemQuery;
 use Teme\Contracts\Jobs\JobContext;
@@ -60,12 +61,14 @@ final class IndexSite implements JobHandler
     /**
      * @since 1.0.0
      * @since 1.1.0 Added the $jobs and $most parameters.
+     * @since 1.2.0 Added the $links parameter.
      */
     public function __construct(
         private readonly ContentReader $reader,
         private readonly Indexer $indexer,
         private readonly ItemIndex $index,
         private readonly Jobs $jobs,
+        private readonly LinkStore $links,
         private readonly int $most = self::MOST,
     ) {}
 
@@ -105,13 +108,15 @@ final class IndexSite implements JobHandler
 
         foreach ($stale as $done => $itemId) {
             if ($done % 25 === 0) {
-                $context->progress($done, $total, 'Reading articles');
+                $context->progress($done, $total, 'Scanning articles');
             }
 
             $this->indexer->read($itemId);
         }
 
         $context->progress($total, $total, 'Done');
+        // Today's totals for the overview's chart, after every run.
+        $this->links->recordToday();
         $left = $this->index->staleCount();
 
         if ($left > 0) {
@@ -119,9 +124,9 @@ final class IndexSite implements JobHandler
             $this->jobs->queue(self::KEY, ['action' => 'continue'], null, new QueueOptions(uniqueKey: 'index-site:continue'));
         }
 
-        $read = $total === 1 ? 'Read 1 article' : 'Read '.$total.' articles';
+        $scanned = $total === 1 ? 'Scanned 1 article' : 'Scanned '.$total.' articles';
         $context->summary($left > 0
-            ? $read.'; '.$left.' still to read, continuing now.'
-            : $read.'. Every published article is read.');
+            ? $scanned.'; '.$left.' still to scan, continuing now.'
+            : $scanned.'. Every published article is scanned.');
     }
 }

@@ -176,24 +176,38 @@ it('says the site is still being read when nothing in the language is indexed ye
 
     $view = panelView($reader, $plugin);
 
-    expect($view->status)->toBe('Postlinkly is still reading your site. Try again in a few minutes.')
+    expect($view->status)->toBe('Postlinkly is still scanning your site. Try again in a few minutes.')
         ->and($view->suggestions)->toBe([]);
 });
 
-it('shows how far the site is read, and starts Find links from the settings', function (): void {
+it('says what it leaves out, rates each suggestion, and starts Load suggestions from the settings', function (): void {
     [$reader, , $plugin] = linkSite();
     findLinks($reader, $plugin, D::paragraph('Most people overwater a peace lily in winter.'));
 
     $view = panelView($reader, $plugin);
-    $rows = [];
-    foreach ($view->rows as $row) {
-        $rows[$row->label] = $row->value;
-    }
 
-    expect($rows['Articles it can link to'] ?? null)->toBe('2')
-        ->and($rows['Site reading'] ?? null)->toBe('Up to date')
-        ->and($rows)->toHaveKey('Last looked for links')
+    expect($view->status)->toContain('Posts this article already links to are left out.')
+        ->and($view->suggestions[0]->label ?? '')->toMatch('/^Link “.+” · (Strong|Good|Fair) match$/')
+        ->and($view->rows)->toBe([])
         ->and($view->saved)->toBe(['most' => 10, 'skip' => 0]);
+});
+
+it('explains itself before any suggestions are loaded', function (): void {
+    [$reader, , $plugin] = linkSite();
+    $reader->put(DRAFT, 'Winter houseplant care', D::doc(D::paragraph('Text.')), 'draft');
+
+    expect(panelView($reader, $plugin)->status)->toStartWith('Postlinkly reads this article and proposes links');
+});
+
+it('finds suggestions for a post from the list, ready in its panel', function (): void {
+    [$reader, , $plugin] = linkSite();
+    $reader->put(DRAFT, 'Winter houseplant care', D::doc(D::paragraph('Most people overwater a peace lily in winter.')), 'draft');
+    $context = new FakeJobContext(['action' => 'suggest-links', 'items' => [DRAFT]], AUTHOR);
+
+    $plugin->jobs()['suggest-links']->handle($context);
+
+    expect(offeredTargets(panelView($reader, $plugin)))->toContain(PEACE)
+        ->and($context->summary)->toContain('Open the post to use them');
 });
 
 it('finds no more suggestions than the panel asked for', function (): void {

@@ -67,25 +67,53 @@ final class FindLinks implements JobHandler
             throw JobFailed::permanently('Find links was started without an article.');
         }
 
-        $context->progress(0, 3, 'Reading the draft');
-
-        try {
-            $snapshot = $this->reader->draft($itemId, $context->personId());
-        } catch (ReadRefused $refused) {
-            throw JobFailed::permanently($refused->getMessage());
-        }
-
-        $doc = DocumentText::read($snapshot->body);
-        $item = $snapshot->item;
-
         // The panel's fields, when the person set them; the site's settings
         // otherwise. Teme checks the fields' bounds, and they're kept here too.
         $values = $context->payload()['values'] ?? [];
         $values = is_array($values) ? $values : [];
-        $most = max(1, min(20, self::number($values['most'] ?? null) ?? $this->settings->int(PostlinklyTeme::SETTINGS, 'max_suggestions')));
-        $skip = max(0, min(10, self::number($values['skip'] ?? null) ?? $this->settings->int(PostlinklyTeme::SETTINGS, 'skip_paragraphs')));
+        $most = self::number($values['most'] ?? null);
+        $skip = self::number($values['skip'] ?? null);
 
-        $context->progress(1, 3, 'Looking for words to link');
+        try {
+            $found = $this->findFor($itemId, $context->personId(), $most, $skip, $context);
+        } catch (ReadRefused $refused) {
+            throw JobFailed::permanently($refused->getMessage());
+        }
+
+        $title = self::shorten($found['title'], 80);
+        $context->summary(match ($found['count']) {
+            0 => 'No new links found for “'.$title.'”.',
+            1 => 'Found 1 link for “'.$title.'”.',
+            default => 'Found '.$found['count'].' links for “'.$title.'”.',
+        });
+    }
+
+    /**
+     * Finds, places and stores link suggestions for one article's draft, read
+     * as this person. Null limits take the site's settings. Answers how many
+     * were stored, and the article's title.
+     *
+     * Each suggestion's label says how strong a match it is, against the
+     * best one found in the same run: the engine's scores mean nothing
+     * across articles, only within one.
+     *
+     * @since 1.2.0
+     *
+     * @return array{count: int, title: string}
+     *
+     * @throws ReadRefused when the person may not read the draft.
+     */
+    public function findFor(string $itemId, string $personId, ?int $most = null, ?int $skip = null, ?JobContext $context = null): array
+    {
+        $context?->progress(0, 3, 'Reading the draft');
+        $snapshot = $this->reader->draft($itemId, $personId);
+
+        $doc = DocumentText::read($snapshot->body);
+        $item = $snapshot->item;
+        $most = max(1, min(20, $most ?? $this->settings->int(PostlinklyTeme::SETTINGS, 'max_suggestions')));
+        $skip = max(0, min(10, $skip ?? $this->settings->int(PostlinklyTeme::SETTINGS, 'skip_paragraphs')));
+
+        $context?->progress(1, 3, 'Looking for words to link');
         $source = new PostModel($this->index->touch($item)->key, PostModel::TYPE_POST, $item->title);
 
         // Asks for more than it will offer: some suggestions are dropped
@@ -96,6 +124,7 @@ final class FindLinks implements JobHandler
         $skipTargets = array_fill_keys(array_merge($doc->linked, $this->suggestions->settledTargets($itemId)), true);
         $wanted = [];
         $titles = [];
+        $scores = [];
 
         foreach ($found as $suggestion) {
             $targetId = $this->index->itemIdFor($suggestion->target->id);
@@ -106,10 +135,12 @@ final class FindLinks implements JobHandler
 
             $wanted[$targetId] = ['anchor' => $suggestion->anchor, 'sentence' => $suggestion->original_sentence];
             $titles[$targetId] = $suggestion->target->title;
+            $scores[$targetId] = $suggestion->total_score;
         }
 
-        $context->progress(2, 3, 'Placing the links');
+        $context?->progress(2, 3, 'Placing the links');
         $rows = [];
+        $best = $scores === [] ? 0.0 : max($scores);
 
         foreach ($this->locator->placeAll($doc, $wanted) as $targetId => $placement) {
             if ($placement === null || count($rows) >= $most) {
@@ -124,20 +155,29 @@ final class FindLinks implements JobHandler
                 'phrase' => $placement->phrase,
                 'occurrence' => $placement->occurrence,
                 'sentence' => $sentence,
-                'label' => self::shorten('Link “'.$placement->phrase.'”', 120),
+                'label' => self::shorten('Link “'.$placement->phrase.'” · '.self::strength($scores[$targetId], $best), 120),
                 'detail' => self::shorten('To “'.$titles[$targetId].'”: '.$sentence, 500),
             ];
         }
 
         $this->suggestions->replace($itemId, $snapshot->revisionId, $rows);
+        $context?->progress(3, 3, 'Done');
 
-        $count = count($rows);
-        $context->progress(3, 3, 'Done');
-        $context->summary(match ($count) {
-            0 => 'No new links found for “'.self::shorten($item->title, 80).'”.',
-            1 => 'Found 1 link for “'.self::shorten($item->title, 80).'”.',
-            default => 'Found '.$count.' links for “'.self::shorten($item->title, 80).'”.',
-        });
+        return ['count' => count($rows), 'title' => $item->title];
+    }
+
+    /**
+     * Strong, Good or Fair, by how a score compares with the run's best.
+     */
+    private static function strength(float $score, float $best): string
+    {
+        $ratio = $best > 0.0 ? $score / $best : 1.0;
+
+        return match (true) {
+            $ratio >= 0.66 => 'Strong match',
+            $ratio >= 0.33 => 'Good match',
+            default => 'Fair match',
+        };
     }
 
     /**

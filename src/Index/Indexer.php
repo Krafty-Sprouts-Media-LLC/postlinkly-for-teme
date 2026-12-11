@@ -16,7 +16,9 @@ namespace Postlinkly\Teme\Index;
 
 use Postlinkly\Suggestion\CandidateWordMapBuilder;
 use Postlinkly\Teme\Document\DocumentText;
+use Postlinkly\Teme\Links\LinkExtractor;
 use Postlinkly\Teme\Storage\ItemIndex;
+use Postlinkly\Teme\Storage\LinkStore;
 use Postlinkly\Teme\Storage\StemFrequencies;
 use Postlinkly\Text\IgnoreWords;
 use Postlinkly\Text\StemmerLoader;
@@ -52,10 +54,12 @@ final class Indexer
     /**
      * @since 1.0.0
      * @since 1.1.0 Reads published text through ItemBodyReader instead of ContentReader.
+     * @since 1.2.0 Added the $links parameter.
      */
     public function __construct(
         private readonly ItemBodyReader $bodies,
         private readonly ItemIndex $index,
+        private readonly LinkStore $links,
     ) {}
 
     /**
@@ -84,6 +88,7 @@ final class Indexer
      * read later if they're stale.
      *
      * @since 1.0.0
+     * @since 1.2.0 Keeps the link counts in step: its own links start counting, and a new row learns its inbound links.
      */
     public function listed(ItemRef $item): void
     {
@@ -92,6 +97,15 @@ final class Indexer
         // The words don't change here, only whether they count.
         $this->sync($before, true, $before === null ? null : ItemIndex::words($before->words), $item->language);
         $this->index->setPublic($item->id, true);
+
+        // Links to an item may have been recorded before it had a row here.
+        if ($before === null) {
+            $this->links->recount([$item->id]);
+        }
+
+        if ($before === null || ! $before->public) {
+            $this->links->sourceChanged($item->id);
+        }
     }
 
     /**
@@ -118,6 +132,7 @@ final class Indexer
      * An item stopped being a target: unpublished, trashed, hidden.
      *
      * @since 1.0.0
+     * @since 1.2.0 Its links stop counting toward the items they point to.
      */
     public function withdraw(string $itemId): void
     {
@@ -129,16 +144,19 @@ final class Indexer
 
         $this->sync($row, false, ItemIndex::words($row->words), $row->language);
         $this->index->setPublic($itemId, false);
+        $this->links->sourceChanged($itemId);
     }
 
     /**
      * An item was deleted for good.
      *
      * @since 1.0.0
+     * @since 1.2.0 Forgets the links it held.
      */
     public function deleted(string $itemId): void
     {
         $this->withdraw($itemId);
+        $this->links->forget($itemId);
         $this->index->forget($itemId);
     }
 
@@ -175,6 +193,7 @@ final class Indexer
      *
      * @since 1.0.0
      * @since 1.1.0 Reads the published revision with no person, and answers the item or null.
+     * @since 1.2.0 Also records the links the published text holds.
      */
     public function read(string $itemId): ?ItemRef
     {
@@ -186,6 +205,7 @@ final class Indexer
             if ($before !== null) {
                 $this->sync($before, $before->public, [], $before->language);
                 $this->index->record($itemId, (string) $before->revision_id, []);
+                $this->links->forget($itemId);
             }
 
             return null;
@@ -201,6 +221,10 @@ final class Indexer
 
         $this->sync($before, $row->public, $words, $language);
         $this->index->record($itemId, $body->revisionId, $words);
+
+        // The item's own address tells its site's links apart from external ones.
+        $host = $body->item->url === null ? null : parse_url($body->item->url, PHP_URL_HOST);
+        $this->links->replace($itemId, LinkExtractor::extract($body->document, is_string($host) ? $host : null));
 
         return $body->item;
     }

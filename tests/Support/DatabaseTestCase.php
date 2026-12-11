@@ -41,7 +41,7 @@ abstract class DatabaseTestCase extends TestCase
      *
      * @since 1.0.0
      */
-    public const TABLES = ['postlinkly_items', 'postlinkly_stems', 'postlinkly_suggestions'];
+    public const TABLES = ['postlinkly_items', 'postlinkly_stems', 'postlinkly_suggestions', 'postlinkly_links', 'postlinkly_daily'];
 
     private static bool $booted = false;
 

@@ -3,8 +3,8 @@
     "name": "postlinkly/teme",
     "code": "postlinkly",
     "label": "Postlinkly",
-    "description": "Suggests internal links to your published articles while you write, using words already in your text. You choose which links to add.",
-    "version": "1.1.0",
+    "description": "Internal links across your site: suggests links while you write, from words already in your text, and shows what links where, what is orphaned and what is broken.",
+    "version": "1.2.0",
     "requires": {
         "teme": "^1.11"
     },
@@ -23,30 +23,31 @@
         "ContentVisibilityChanged"
     ],
     "jobs": [
-        {"key": "index-site", "label": "Read the site for link suggestions", "long": true, "tries": 1},
-        {"key": "read-item", "label": "Read an article for link suggestions", "tries": 3},
+        {"key": "index-site", "label": "Scan the whole site for links", "long": true, "tries": 1},
+        {"key": "read-item", "label": "Scan an article for links", "tries": 3},
         {"key": "place-again", "label": "Check link suggestions after a save", "tries": 3},
-        {"key": "read-items", "label": "Read chosen articles for link suggestions", "tries": 3},
+        {"key": "read-items", "label": "Scan chosen articles for links", "tries": 3},
+        {"key": "suggest-links", "label": "Find link suggestions for chosen articles", "tries": 1},
         {"key": "find-links", "label": "Find link suggestions", "tries": 1}
     ],
     "schedules": [
         {"job": "index-site", "every": "hour", "enabledBy": "keep_up_to_date", "everyFrom": "check_every"}
     ],
     "owns": {
-        "tables": ["postlinkly_items", "postlinkly_stems", "postlinkly_suggestions"]
+        "tables": ["postlinkly_items", "postlinkly_stems", "postlinkly_suggestions", "postlinkly_links", "postlinkly_daily"]
     },
     "contributes": {
         "editorPanels": [
             {
                 "id": "links",
                 "label": "Link suggestions",
-                "description": "Suggests links to your published articles, using words already in your text.",
+                "description": "Proposes links to your other articles, in your own sentences. It never adds a link you haven't approved.",
                 "icon": "link",
                 "types": ["post", "page"],
                 "actions": [
                     {
                         "id": "find",
-                        "label": "Find links",
+                        "label": "Load suggestions",
                         "job": "find-links",
                         "fields": [
                             {"key": "most", "type": "number", "label": "Suggestions to find", "min": 1, "max": 20, "default": 10},
@@ -61,7 +62,7 @@
                 "key": "max_suggestions",
                 "type": "number",
                 "label": "Suggestions at a time",
-                "description": "The most link suggestions Find links offers for one article.",
+                "description": "The most link suggestions Load suggestions offers for one article.",
                 "default": 10,
                 "min": 1,
                 "max": 20
@@ -86,15 +87,15 @@
             {
                 "key": "keep_up_to_date",
                 "type": "boolean",
-                "label": "Check the whole site regularly",
-                "description": "Publishing an article already updates it. This also catches changes made while Postlinkly was off, such as an import.",
+                "label": "Scan the whole site regularly",
+                "description": "Publishing an article already scans it. This also catches changes made while Postlinkly was off, such as an import.",
                 "default": true
             },
             {
                 "key": "check_every",
                 "type": "select",
-                "label": "How often to check",
-                "description": "How often the whole site is checked for changes publishing didn't report.",
+                "label": "How often to scan",
+                "description": "How often the whole site is scanned for changes publishing didn't report.",
                 "default": "hour",
                 "options": {
                     "hour": "Every hour",
@@ -104,34 +105,37 @@
             }
         ],
         "columns": [
-            {"id": "link-index", "label": "Link suggestions", "kind": "badge", "width": "medium", "types": ["post", "page"]}
+            {"id": "links-in", "label": "Links in", "kind": "number", "width": "narrow", "types": ["post", "page"]},
+            {"id": "links-out", "label": "Links out", "kind": "number", "width": "narrow", "types": ["post", "page"]},
+            {"id": "link-health", "label": "Link health", "kind": "badge", "width": "medium", "types": ["post", "page"]}
         ],
         "listFilters": [
             {
-                "id": "link-index",
-                "label": "Link suggestions",
+                "id": "link-health",
+                "label": "Link health",
                 "types": ["post", "page"],
                 "options": [
-                    {"value": "read", "label": "Read"},
-                    {"value": "waiting", "label": "Waiting to be read"},
-                    {"value": "not-target", "label": "Not a link target"}
+                    {"value": "linked", "label": "Linked"},
+                    {"value": "orphaned", "label": "Orphaned"},
+                    {"value": "unscanned", "label": "Not scanned yet"}
                 ],
                 "table": "postlinkly_items",
-                "column": "state",
+                "column": "link_health",
                 "item": "item_id"
             }
         ],
         "listActions": [
-            {"id": "read-again", "label": "Read again for link suggestions", "row": true, "bulk": true, "job": "read-items"}
+            {"id": "suggest-links", "label": "Suggest links", "row": true, "bulk": false, "job": "suggest-links"},
+            {"id": "scan-links", "label": "Scan for links", "row": true, "bulk": true, "job": "read-items"}
         ],
         "permissions": [
-            {"id": "manage", "label": "See and refresh link suggestions", "description": "See how far Postlinkly has read the site, and read it again.", "roles": ["editor"]}
+            {"id": "manage", "label": "See the site's internal links", "description": "See Postlinkly's link report, orphaned posts and broken links, and scan the site.", "roles": ["editor"]}
         ],
         "area": {
-            "label": "Link suggestions",
-            "description": "How far Postlinkly has read your site, and its settings.",
+            "label": "Postlinkly",
+            "description": "Internal links across the site: what links where, what is orphaned, what is broken.",
             "permission": "manage",
-            "menu": "tools",
+            "menu": "content",
             "icon": "link",
             "pages": [
                 {
@@ -140,21 +144,137 @@
                     "blocks": [
                         {
                             "type": "figures",
-                            "id": "site",
+                            "id": "links",
                             "items": [
-                                {"id": "targets", "label": "Articles it can link to", "format": "number"},
-                                {"id": "read", "label": "Articles read", "format": "number"},
-                                {"id": "waiting", "label": "Still to read", "format": "number"},
-                                {"id": "used", "label": "Suggested links used", "format": "number"}
+                                {"id": "internal", "label": "Internal links", "format": "number"},
+                                {"id": "orphaned", "label": "Orphaned posts", "format": "number"},
+                                {"id": "broken", "label": "Broken links", "format": "number"},
+                                {"id": "per-post", "label": "Links per post", "format": "text"}
                             ]
                         },
+                        {"type": "chart", "id": "history", "label": "Internal links", "kind": "line", "series": [{"id": "internal", "label": "Internal links"}]},
                         {"type": "actions", "id": "buttons", "actions": ["read-site"]}
+                    ]
+                },
+                {
+                    "id": "report",
+                    "label": "Link report",
+                    "blocks": [
+                        {
+                            "type": "table",
+                            "id": "posts",
+                            "record": "posts",
+                            "columns": [
+                                {"id": "title", "label": "Post", "kind": "text"},
+                                {"id": "links-in", "label": "Links in", "kind": "number", "sortable": true},
+                                {"id": "links-out", "label": "Links out", "kind": "number", "sortable": true},
+                                {"id": "external", "label": "External out", "kind": "number", "sortable": true},
+                                {"id": "health", "label": "State", "kind": "badge"}
+                            ],
+                            "search": true,
+                            "perPage": 25,
+                            "rowActions": ["edit"]
+                        }
+                    ]
+                },
+                {
+                    "id": "orphaned",
+                    "label": "Orphaned posts",
+                    "blocks": [
+                        {"type": "notice", "id": "what", "text": "Published posts that no other post links to. Readers can only reach them from lists and search.", "tone": "neutral"},
+                        {
+                            "type": "table",
+                            "id": "orphans",
+                            "record": "orphans",
+                            "columns": [
+                                {"id": "title", "label": "Post", "kind": "text"},
+                                {"id": "links-out", "label": "Links out", "kind": "number", "sortable": true},
+                                {"id": "external", "label": "External out", "kind": "number", "sortable": true}
+                            ],
+                            "search": true,
+                            "perPage": 25,
+                            "rowActions": ["edit"]
+                        }
+                    ]
+                },
+                {
+                    "id": "broken",
+                    "label": "Broken links",
+                    "blocks": [
+                        {"type": "notice", "id": "what", "text": "Links in your posts whose destination readers can't open. Each says why.", "tone": "neutral"},
+                        {
+                            "type": "table",
+                            "id": "broken",
+                            "record": "broken",
+                            "columns": [
+                                {"id": "text", "label": "Link text", "kind": "text"},
+                                {"id": "post", "label": "In the post", "kind": "text"},
+                                {"id": "target", "label": "Points to", "kind": "text"},
+                                {"id": "why", "label": "Why", "kind": "badge"}
+                            ],
+                            "search": true,
+                            "perPage": 25
+                        }
+                    ]
+                }
+            ],
+            "records": [
+                {
+                    "id": "posts",
+                    "label": "Post",
+                    "plural": "Posts",
+                    "titleField": "title",
+                    "sections": [
+                        {
+                            "id": "links",
+                            "label": "Links",
+                            "fields": [
+                                {"key": "title", "type": "text", "label": "Post"},
+                                {"key": "links_in", "type": "textarea", "label": "Links into this post", "description": "Published posts that link here, with the words they use."},
+                                {"key": "links_out", "type": "textarea", "label": "Links out to other posts"},
+                                {"key": "external", "type": "textarea", "label": "Links to other sites"}
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "orphans",
+                    "label": "Orphaned post",
+                    "plural": "Orphaned posts",
+                    "titleField": "title",
+                    "sections": [
+                        {
+                            "id": "links",
+                            "label": "Links",
+                            "fields": [
+                                {"key": "title", "type": "text", "label": "Post"},
+                                {"key": "links_out", "type": "textarea", "label": "Links out to other posts"},
+                                {"key": "external", "type": "textarea", "label": "Links to other sites"}
+                            ]
+                        }
+                    ]
+                },
+                {
+                    "id": "broken",
+                    "label": "Broken link",
+                    "plural": "Broken links",
+                    "titleField": "text",
+                    "sections": [
+                        {
+                            "id": "link",
+                            "label": "Link",
+                            "fields": [
+                                {"key": "text", "type": "text", "label": "Link text"},
+                                {"key": "post", "type": "text", "label": "In the post"},
+                                {"key": "why", "type": "text", "label": "Why readers can't open it"}
+                            ]
+                        }
                     ]
                 }
             ]
         },
         "actions": [
-            {"id": "read-site", "label": "Read the whole site again", "description": "Re-reads every published article for link suggestions. Use it after a large import.", "job": "index-site"}
+            {"id": "read-site", "label": "Scan the whole site", "description": "Scans every published article for its links and for link suggestions. Use it after a large import.", "confirm": "Scan every published article again? It runs in the background.", "job": "index-site"}
         ]
     }
 }

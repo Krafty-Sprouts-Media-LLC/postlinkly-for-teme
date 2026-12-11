@@ -280,6 +280,36 @@ final class ItemIndex
     }
 
     /**
+     * The link counts and health of each of these items the index holds, by
+     * item ID, in one query.
+     *
+     * @since 1.2.0
+     *
+     * @param  list<string>  $itemIds
+     *
+     * @return array<string, array{links_in: int, links_out: int, external_out: int, health: string}>
+     */
+    public function linkProfilesOf(array $itemIds): array
+    {
+        if ($itemIds === []) {
+            return [];
+        }
+
+        $profiles = [];
+
+        foreach (DB::table(self::TABLE)->whereIn('item_id', $itemIds)->get(['item_id', 'links_in', 'links_out', 'external_out', 'link_health']) as $row) {
+            $profiles[(string) $row->item_id] = [
+                'links_in' => (int) $row->links_in,
+                'links_out' => (int) $row->links_out,
+                'external_out' => (int) $row->external_out,
+                'health' => (string) $row->link_health,
+            ];
+        }
+
+        return $profiles;
+    }
+
+    /**
      * How many link targets wait to be read.
      *
      * @since 1.1.0
