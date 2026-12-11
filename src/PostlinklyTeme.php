@@ -141,7 +141,7 @@ final class PostlinklyTeme implements HasEditorPanels, Plugin, PluginHasJobs
     public function editorPanels(): array
     {
         return [
-            LinksPanel::ID => new LinksPanel($this->suggestions, $this->index),
+            LinksPanel::ID => new LinksPanel($this->suggestions, $this->index, $this->settings),
         ];
     }
 

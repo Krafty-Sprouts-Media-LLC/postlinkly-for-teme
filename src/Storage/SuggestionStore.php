@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace Postlinkly\Teme\Storage;
 
+use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Postlinkly\Teme\Document\DocumentText;
 use Postlinkly\Teme\Links\LinkLocator;
@@ -92,6 +93,31 @@ final class SuggestionStore
     public function hasWaiting(string $itemId): bool
     {
         return DB::table(self::TABLE)->where('item_id', $itemId)->whereNull('settled')->exists();
+    }
+
+    /**
+     * What the person did with an article's suggestions so far, and when
+     * links were last looked for: one query, for the panel's rows.
+     *
+     * @since 1.0.0
+     *
+     * @return object{used: int, discarded: int, lastFound: ?DateTimeImmutable}
+     */
+    public function history(string $itemId): object
+    {
+        $row = DB::table(self::TABLE)->where('item_id', $itemId)
+            ->selectRaw("count(*) filter (where settled = 'used') as used")
+            ->selectRaw("count(*) filter (where settled = 'discarded') as discarded")
+            ->selectRaw('max(created_at) as last_found')
+            ->first();
+
+        $last = $row?->last_found;
+
+        return (object) [
+            'used' => (int) ($row->used ?? 0),
+            'discarded' => (int) ($row->discarded ?? 0),
+            'lastFound' => is_string($last) ? new DateTimeImmutable($last) : null,
+        ];
     }
 
     /**

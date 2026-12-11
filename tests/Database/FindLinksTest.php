@@ -180,6 +180,31 @@ it('says the site is still being read when nothing in the language is indexed ye
         ->and($view->suggestions)->toBe([]);
 });
 
+it('shows how far the site is read, and starts Find links from the settings', function (): void {
+    [$reader, , $plugin] = linkSite();
+    findLinks($reader, $plugin, D::paragraph('Most people overwater a peace lily in winter.'));
+
+    $view = panelView($reader, $plugin);
+    $rows = [];
+    foreach ($view->rows as $row) {
+        $rows[$row->label] = $row->value;
+    }
+
+    expect($rows['Articles it can link to'] ?? null)->toBe('2')
+        ->and($rows['Site reading'] ?? null)->toBe('Up to date')
+        ->and($rows)->toHaveKey('Last looked for links')
+        ->and($view->saved)->toBe(['most' => 10, 'skip' => 0]);
+});
+
+it('finds no more suggestions than the panel asked for', function (): void {
+    [$reader, , $plugin] = linkSite();
+    $reader->put(DRAFT, 'Winter houseplant care', D::doc(D::paragraph('Most people overwater a peace lily in winter, and a snake plant too.')), 'draft');
+
+    $plugin->jobs()['find-links']->handle(new FakeJobContext(['itemId' => DRAFT, 'values' => ['most' => 1, 'skip' => 0]], AUTHOR));
+
+    expect(panelView($reader, $plugin)->suggestions)->toHaveCount(1);
+});
+
 it('shows at most twenty suggestions, within a quarter of a second', function (): void {
     [$reader, , $plugin] = linkSite();
     $reader->put(DRAFT, 'Winter houseplant care', D::doc(D::paragraph('Text.')), 'draft');

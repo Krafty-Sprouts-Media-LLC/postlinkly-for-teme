@@ -77,8 +77,12 @@ final class FindLinks implements JobHandler
         $doc = DocumentText::read($snapshot->body);
         $item = $snapshot->item;
 
-        $most = max(1, min(20, $this->settings->int(PostlinklyTeme::SETTINGS, 'max_suggestions')));
-        $skip = max(0, min(10, $this->settings->int(PostlinklyTeme::SETTINGS, 'skip_paragraphs')));
+        // The panel's fields, when the person set them; the site's settings
+        // otherwise. Teme checks the fields' bounds, and they're kept here too.
+        $values = $context->payload()['values'] ?? [];
+        $values = is_array($values) ? $values : [];
+        $most = max(1, min(20, self::number($values['most'] ?? null) ?? $this->settings->int(PostlinklyTeme::SETTINGS, 'max_suggestions')));
+        $skip = max(0, min(10, self::number($values['skip'] ?? null) ?? $this->settings->int(PostlinklyTeme::SETTINGS, 'skip_paragraphs')));
 
         $context->progress(1, 3, 'Looking for words to link');
         $source = new PostModel($this->index->touch($item)->key, PostModel::TYPE_POST, $item->title);
@@ -133,6 +137,16 @@ final class FindLinks implements JobHandler
             1 => 'Found 1 link for “'.self::shorten($item->title, 80).'”.',
             default => 'Found '.$count.' links for “'.self::shorten($item->title, 80).'”.',
         });
+    }
+
+    /**
+     * A form value as a whole number, or null when it isn't one.
+     */
+    private static function number(mixed $value): ?int
+    {
+        return is_int($value) || (is_string($value) && ctype_digit($value)) || (is_float($value) && floor($value) === $value)
+            ? (int) $value
+            : null;
     }
 
     /**
