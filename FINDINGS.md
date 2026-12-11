@@ -153,6 +153,14 @@ first listed. "Unverified" means not yet reproduced on the dev site (plan Task
 - **Did instead:** the plugin parses each published body's link marks while
   it scans it, and keeps its own `postlinkly_links` table.
 
+### W14. The area's name shows three times (temecms/teme#1191)
+- **Seen on balafama:** the Overview's top bar, heading and plug mark all
+  say "Postlinkly". Renaming the area ("Internal links") only moved the
+  repeat to the top bar and heading, and a generic name can clash with
+  another plugin's area, so the area keeps the plugin's name.
+- **Does until fixed:** nothing; it waits for Teme to drop the mark when
+  the names match and to show a trail in the top bar.
+
 ## Core
 
 ### C1. The engine identifies items by integer; Teme's IDs are strings
