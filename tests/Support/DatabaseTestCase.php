@@ -110,8 +110,13 @@ abstract class DatabaseTestCase extends TestCase
             Schema::dropIfExists($table);
         }
 
-        $migration = require __DIR__.'/../../database/migrations/2026_11_20_000001_create_postlinkly_tables.php';
-        $migration->up();
+        // Every migration, in name order, as Teme runs them.
+        $files = glob(__DIR__.'/../../database/migrations/*.php') ?: [];
+        sort($files);
+
+        foreach ($files as $file) {
+            (require $file)->up();
+        }
     }
 
     /**

@@ -26,6 +26,7 @@
         {"key": "index-site", "label": "Read the site for link suggestions", "long": true, "tries": 1},
         {"key": "read-item", "label": "Read an article for link suggestions", "tries": 3},
         {"key": "place-again", "label": "Check link suggestions after a save", "tries": 3},
+        {"key": "read-items", "label": "Read chosen articles for link suggestions", "tries": 3},
         {"key": "find-links", "label": "Find link suggestions", "tries": 1}
     ],
     "schedules": [
@@ -101,6 +102,27 @@
                     "day": "Once a day"
                 }
             }
+        ],
+        "columns": [
+            {"id": "link-index", "label": "Link suggestions", "kind": "badge", "width": "medium", "types": ["post", "page"]}
+        ],
+        "listFilters": [
+            {
+                "id": "link-index",
+                "label": "Link suggestions",
+                "types": ["post", "page"],
+                "options": [
+                    {"value": "read", "label": "Read"},
+                    {"value": "waiting", "label": "Waiting to be read"},
+                    {"value": "not-target", "label": "Not a link target"}
+                ],
+                "table": "postlinkly_items",
+                "column": "state",
+                "item": "item_id"
+            }
+        ],
+        "listActions": [
+            {"id": "read-again", "label": "Read again for link suggestions", "row": true, "bulk": true, "job": "read-items"}
         ],
         "permissions": [
             {"id": "manage", "label": "See and refresh link suggestions", "description": "See how far Postlinkly has read the site, and read it again.", "roles": ["editor"]}

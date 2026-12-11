@@ -261,6 +261,25 @@ final class ItemIndex
     }
 
     /**
+     * The state of each of these items that the index holds: `read`,
+     * `waiting` or `not-target`, by item ID.
+     *
+     * @since 1.0.0
+     *
+     * @param  list<string>  $itemIds
+     *
+     * @return array<string, string>
+     */
+    public function statesOf(array $itemIds): array
+    {
+        if ($itemIds === []) {
+            return [];
+        }
+
+        return DB::table(self::TABLE)->whereIn('item_id', $itemIds)->pluck('state', 'item_id')->map(strval(...))->all();
+    }
+
+    /**
      * How many link targets wait to be read.
      *
      * @since 1.0.0

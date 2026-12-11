@@ -140,6 +140,28 @@ final class Indexer
     }
 
     /**
+     * Reads an item again now, as a list action asks: a published, public
+     * item becomes a target with its current words, and anything else stops
+     * being one. Answers the item when it is a target.
+     *
+     * @since 1.0.0
+     */
+    public function refresh(string $itemId): ?ItemRef
+    {
+        $item = $this->read($itemId);
+
+        if ($item === null || $item->url === null) {
+            $this->withdraw($itemId);
+
+            return null;
+        }
+
+        $this->listed($item);
+
+        return $item;
+    }
+
+    /**
      * Reads an item's published revision and records its words. Answers the
      * item when it was read, or null when Teme refused.
      *

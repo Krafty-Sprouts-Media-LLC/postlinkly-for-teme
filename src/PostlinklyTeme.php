@@ -23,7 +23,9 @@ use Postlinkly\Teme\Jobs\FindLinks;
 use Postlinkly\Teme\Jobs\IndexSite;
 use Postlinkly\Teme\Jobs\PlaceAgain;
 use Postlinkly\Teme\Jobs\ReadItem;
+use Postlinkly\Teme\Jobs\ReadItems;
 use Postlinkly\Teme\Links\LinkLocator;
+use Postlinkly\Teme\Lists\LinkIndexColumn;
 use Postlinkly\Teme\Panels\LinksPanel;
 use Postlinkly\Teme\Storage\ItemIndex;
 use Postlinkly\Teme\Storage\SuggestionStore;
@@ -46,6 +48,8 @@ use Teme\Contracts\Jobs\JobHandler;
 use Teme\Contracts\Jobs\Jobs;
 use Teme\Contracts\Jobs\PluginHasJobs;
 use Teme\Contracts\Jobs\QueueOptions;
+use Teme\Contracts\Lists\HasListColumns;
+use Teme\Contracts\Lists\ListColumn;
 use Teme\Contracts\Plugins\Plugin;
 use Teme\Contracts\Settings\SettingsReader;
 
@@ -59,7 +63,7 @@ use Teme\Contracts\Settings\SettingsReader;
  *
  * @since 1.0.0
  */
-final class PostlinklyTeme implements HasEditorPanels, HasPluginArea, Plugin, PluginHasJobs
+final class PostlinklyTeme implements HasEditorPanels, HasListColumns, HasPluginArea, Plugin, PluginHasJobs
 {
     /**
      * The plugin's settings group, as Teme names it: `plugin.` and the code.
@@ -149,6 +153,19 @@ final class PostlinklyTeme implements HasEditorPanels, HasPluginArea, Plugin, Pl
     }
 
     /**
+     * Returns the plugin's content-list columns, by the id the manifest
+     * declares.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, ListColumn>
+     */
+    public function listColumns(): array
+    {
+        return [LinkIndexColumn::ID => new LinkIndexColumn($this->index)];
+    }
+
+    /**
      * Returns the plugin's card under Tools: how far the site has been read.
      *
      * @since 1.0.0
@@ -170,6 +187,7 @@ final class PostlinklyTeme implements HasEditorPanels, HasPluginArea, Plugin, Pl
         return [
             IndexSite::KEY => new IndexSite($this->reader, $this->indexer, $this->index, $this->jobs),
             ReadItem::KEY => new ReadItem($this->indexer),
+            ReadItems::KEY => new ReadItems($this->indexer),
             PlaceAgain::KEY => new PlaceAgain($this->reader, $this->suggestions, $this->locator),
             'find-links' => new FindLinks($this->reader, $this->index, new EngineFactory($this->index), $this->suggestions, $this->locator, $this->settings),
         ];
